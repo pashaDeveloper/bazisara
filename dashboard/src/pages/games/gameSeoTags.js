@@ -5,16 +5,9 @@ export function makeSeoTagSlug(value) {
     .replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
 
-export function buildSelectableSeoTags(title) {
+export function buildSelectableSeoTags(title, platformNames = []) {
   const gameName = String(title || "").trim();
   if (!gameName) return [];
-  return [
-    `خرید ${gameName}`,
-    `قیمت ${gameName}`,
-    `خرید بازی ${gameName}`,
-    `اکانت ${gameName}`,
-    `دیسک ${gameName}`,
-    `${gameName} PS5`,
-    `${gameName} Xbox Series`,
-  ];
+  return [...new Set(platformNames.map((name) => name.trim()).filter(Boolean))]
+    .map((platformName) => `خرید ${gameName} برای ${platformName}`);
 }

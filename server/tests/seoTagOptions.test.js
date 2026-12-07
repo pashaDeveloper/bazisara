@@ -24,12 +24,13 @@ test("tag selector returns every active tag without the paginated listing limit"
   }
 });
 
-test("each game receives the seven requested SEO suggestions", async () => {
+test("each game receives one purchase SEO suggestion per selected platform", async () => {
   const { buildSelectableSeoTags, makeSeoTagSlug } = await import("../../dashboard/src/pages/games/gameSeoTags.js");
-  assert.deepEqual(buildSelectableSeoTags(" GTA V "), [
-    "خرید GTA V", "قیمت GTA V", "خرید بازی GTA V", "اکانت GTA V", "دیسک GTA V", "GTA V PS5", "GTA V Xbox Series",
+  assert.deepEqual(buildSelectableSeoTags(" GTA V ", ["PS5", "Xbox Series X|S", " PS5 "]), [
+    "خرید GTA V برای PS5", "خرید GTA V برای Xbox Series X|S",
   ]);
-  assert.deepEqual(buildSelectableSeoTags(" "), []);
-  assert.ok(buildSelectableSeoTags("Dead Space").every((tag) => tag.includes("Dead Space") && !tag.includes("GTA")));
+  assert.deepEqual(buildSelectableSeoTags(" ", ["PS5"]), []);
+  assert.deepEqual(buildSelectableSeoTags("Dead Space"), []);
+  assert.deepEqual(buildSelectableSeoTags("Dead Space", ["PC"]), ["خرید Dead Space برای PC"]);
   assert.equal(makeSeoTagSlug(" GTA_V PS5 "), "gta-v-ps5");
 });

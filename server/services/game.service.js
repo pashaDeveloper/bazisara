@@ -406,13 +406,13 @@ function normalizeDownloadParts(value) {
     .filter((part) => part.url || part.fileName || part.hash || part.contentType || part.size !== null);
 }
 
-function getDownloadPartsTotalSize(parts, fallbackSize = "") {
+function getDownloadPartsTotalSize(parts) {
   const total = (Array.isArray(parts) ? parts : []).reduce((sum, part) => {
     const value = parseSizeMb(part?.size);
     return Number.isFinite(value) ? sum + value : sum;
   }, 0);
 
-  return total || parseSizeMb(fallbackSize);
+  return total || null;
 }
 
 function makeMediaFromUrl(url, alt = "") {
@@ -446,7 +446,9 @@ function normalizePsxHubDlcs(games) {
 
       const contentType = parts.find((part) => part.contentType)?.contentType || "Dlc";
       const type = String(contentType).toLowerCase() === "dlc" ? "dlc" : contentType;
-      const size = getDownloadPartsTotalSize(parts, dlc?.totalPiecesSize || dlc?.versionSize || dlc?.size);
+      const size = parseSizeMb(dlc?.totalSize ?? dlc?.totalPiecesSize)
+        ?? getDownloadPartsTotalSize(parts)
+        ?? parseSizeMb(dlc?.versionSize ?? dlc?.size);
       const version = normalizePsxHubVersion(dlc?.latestVersion || dlc?.version);
 
       return {
@@ -549,7 +551,10 @@ function normalizePsxHubGroup(data, safeTitle, sourceUrl, index = 0) {
       const baseParts = normalizeDownloadParts(item?.ps4BasePieces || item?.basePieces);
       const parts = [...baseParts, ...updateParts];
       const consoleTitle = String(item?.consoleTitle || item?.console || "").trim();
-      const size = getDownloadPartsTotalSize(parts, item?.totalLatestVersionPiecesSize || item?.totalPs4BasePiecesSize || item?.size || item?.fileSize || item?.versionSize);
+      const baseSize = parseSizeMb(item?.totalPs4BasePiecesSize) ?? getDownloadPartsTotalSize(baseParts);
+      const updateSize = parseSizeMb(item?.totalLatestVersionPiecesSize) ?? getDownloadPartsTotalSize(updateParts);
+      const size = parseSizeMb(item?.totalSize)
+        ?? ((baseSize ?? 0) + (updateSize ?? 0) || parseSizeMb(item?.size ?? item?.fileSize ?? item?.versionSize));
 
       return {
         externalId: item?.id ?? null,
@@ -568,22 +573,18 @@ function normalizePsxHubGroup(data, safeTitle, sourceUrl, index = 0) {
       };
     })
     .filter((item) => item.platformTitle || item.titleId || item.version || item.downloadUrl || item.parts.length);
-  const platformSizes = rows
-    .filter((item) => isUsRegion(item.region))
-    .map((item) => {
-      const size = parseSizeMb(item.size);
-      if (size === null) return null;
-
-      return {
-        platformTitle: item.platformTitle,
-        platformKey: item.platformKey,
-        region: item.region,
-        variant: formatPsxHubVersionLabel(item.version),
-        version: item.version,
-        size,
-      };
-    })
-    .filter(Boolean);
+  const sizedRows = rows.filter((item) => item.size !== null);
+  const usPlatforms = new Set(sizedRows.filter((item) => isUsRegion(item.region)).map((item) => item.platformKey));
+  const platformSizes = sizedRows
+    .filter((item) => isUsRegion(item.region) || !usPlatforms.has(item.platformKey))
+    .map((item) => ({
+      platformTitle: item.platformTitle,
+      platformKey: item.platformKey,
+      region: item.region,
+      variant: formatPsxHubVersionLabel(item.version),
+      version: item.version,
+      size: item.size,
+    }));
 
   return {
     externalId: data?.id ?? data?.gameId ?? null,

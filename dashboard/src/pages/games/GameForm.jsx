@@ -685,6 +685,7 @@ function mergeImportedPlatformDownloadLinks(currentItems, importedItems, platfor
       rows[existingIndex] = {
         ...nextItem,
         ...rows[existingIndex],
+        size: nextItem.size ?? rows[existingIndex].size,
         downloadUrl: rows[existingIndex].downloadUrl || nextItem.downloadUrl,
         sourceUrl: rows[existingIndex].sourceUrl || nextItem.sourceUrl,
         parts: rows[existingIndex].parts?.length ? rows[existingIndex].parts : nextItem.parts,
@@ -710,10 +711,6 @@ function getImportedDownloadSize(item) {
   return total || null;
 }
 
-function isUsRegion(value) {
-  return String(value || "").trim().toUpperCase() === "US";
-}
-
 function formatImportedVersion(value) {
   const version = String(value || "").trim();
   if (!version) return "";
@@ -730,8 +727,6 @@ function mergeImportedPlatformSizes(currentItems, importedItems, platforms) {
   const rows = toObjectArray(currentItems);
 
   (Array.isArray(importedItems) ? importedItems : []).forEach((item) => {
-    if (!isUsRegion(item?.region)) return;
-
     const size = getImportedDownloadSize(item);
     if (size === null) return;
 
@@ -760,7 +755,7 @@ function mergeImportedPlatformSizes(currentItems, importedItems, platforms) {
         ...rows[existingIndex],
         ...nextItem,
         platform: rows[existingIndex].platform || nextItem.platform,
-        size: nextItem.size || rows[existingIndex].size,
+        size: nextItem.size,
       };
       return;
     }
@@ -799,6 +794,7 @@ function mergeImportedDlcs(currentItems, importedItems) {
       rows[existingIndex] = {
         ...item,
         ...rows[existingIndex],
+        versionSize: item.versionSize ?? rows[existingIndex].versionSize,
         image: rows[existingIndex].image || item.image,
         parts: rows[existingIndex].parts?.length ? rows[existingIndex].parts : item.parts,
       };
@@ -1104,10 +1100,12 @@ function GameForm({ mode = "create" }) {
 
   const applyPsxHubDownloads = (data) => {
     const downloads = data?.downloads || [];
+    const dlcs = data?.dlcs || [];
     const platformSizes = data?.platformSizes?.length ? data.platformSizes : downloads;
     psxHubSelectedTitleRef.current = String(data?.fixedTitle || data?.title || form.psxHubApiTitle || "").trim();
     setForm((prev) => ({
       ...prev,
+      dlcs: mergeImportedDlcs(prev.dlcs, dlcs),
       platformSizes: mergeImportedPlatformSizes(prev.platformSizes, platformSizes, platforms),
       platformDownloadLinks: mergeImportedPlatformDownloadLinks(prev.platformDownloadLinks, downloads, platforms),
     }));
@@ -2271,7 +2269,7 @@ function GameForm({ mode = "create" }) {
       case "review":
         return <ReviewStep form={form} onChange={handleChange} setArrayField={setArrayField} />;
       case "seo":
-        return <SeoTagsStep form={form} isCreatingTag={isSelectingSeoTag} onToggleSuggestedTag={toggleSuggestedSeoTag} onQuickCreate={openQuickCreate} setArrayField={setArrayField} tagOptions={tagOptions} />;
+        return <SeoTagsStep form={form} isCreatingTag={isSelectingSeoTag} onToggleSuggestedTag={toggleSuggestedSeoTag} onQuickCreate={openQuickCreate} platformNames={selectedSeoPlatformNames} setArrayField={setArrayField} tagOptions={tagOptions} />;
       case "social":
         return <SocialStep form={form} setArrayField={setArrayField} />;
       default:
@@ -2290,6 +2288,12 @@ function GameForm({ mode = "create" }) {
     ),
   ];
   const selectedPlatformLabels = platformOptions.filter((option) => selectedPlatformIds.includes(option.value)).map((option) => option.label);
+  const selectedSeoPlatformNames = platforms
+    .filter((platform) => selectedPlatformIds.includes(platform._id))
+    .map((platform) => {
+      const name = platform.name_en || platform.name_fa || platform.label;
+      return name.replace(/^PlayStation\s+([345])$/i, "PS$1");
+    });
   const selectedPlatformReleases = (form.platformReleases || [])
     .map((item) => ({
       label: platformOptions.find((option) => option.value === item.platform)?.label || "",

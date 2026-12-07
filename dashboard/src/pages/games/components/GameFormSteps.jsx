@@ -1391,10 +1391,19 @@ function PlatformDownloadLinksEditor({
 
                               {regionGroup.rows.map((item, index) => (
                                 <div className="space-y-3 rounded-lg bg-zinc-50 p-3 dark:bg-zinc-950" key={`${regionKey}:${item.titleId || index}:${item.version || ""}`}>
-                                  <div className="flex flex-wrap gap-2">
+                                  <div className="flex flex-wrap items-center gap-2">
                                     {item.titleId ? <span className="rounded-md bg-zinc-100 px-2.5 py-1 text-[11px] font-bold !text-black ring-1 ring-zinc-200 dark:bg-white dark:!text-black dark:ring-zinc-700">{item.titleId}</span> : null}
                                     {item.version ? <span className="rounded-full bg-indigo-100 px-2.5 py-1 text-[11px] font-bold text-indigo-800 ring-1 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-900">v{item.version}</span> : null}
                                     {item.size ? <span className="rounded-full bg-orange-100 px-2.5 py-1 text-[11px] font-bold text-orange-800 ring-1 ring-orange-200 dark:bg-orange-950/60 dark:text-orange-200 dark:ring-orange-900">حجم: {formatSizeMb(item.size)}</span> : null}
+                                    <button
+                                      aria-label="حذف ردیف دانلود"
+                                      className="ms-auto inline-flex h-8 w-8 items-center justify-center rounded-md border border-zinc-200 text-zinc-600 transition hover:border-red-500 hover:text-red-500 dark:border-zinc-800 dark:text-zinc-400"
+                                      onClick={() => onChange?.(items.filter((row) => row !== item))}
+                                      title="حذف ردیف دانلود"
+                                      type="button"
+                                    >
+                                      <Trash className="h-4 w-4" />
+                                    </button>
                                   </div>
 
                                   {item.notes ? (
@@ -2913,9 +2922,9 @@ export function EditionsStep({ form, imageUploadState, onDeleteUploadedImage, on
   );
 }
 
-export function SeoTagsStep({ form, isCreatingTag, onToggleSuggestedTag, onQuickCreate, setArrayField, tagOptions }) {
+export function SeoTagsStep({ form, isCreatingTag, onToggleSuggestedTag, onQuickCreate, platformNames, setArrayField, tagOptions }) {
   const [search, setSearch] = React.useState("");
-  const suggestions = buildSelectableSeoTags(form.title);
+  const suggestions = buildSelectableSeoTags(form.title, platformNames);
   const filteredOptions = tagOptions.filter((option) =>
     form.tags.includes(option.value) || option.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
   );

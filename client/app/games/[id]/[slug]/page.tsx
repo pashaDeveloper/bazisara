@@ -144,15 +144,19 @@ function formatSizeMb(value?: string | number | null) {
 }
 
 function formatPsxHubPlatformSizes(game: Game) {
-  const sizes = game.platformDownloadLinks
-    ?.filter((item) => isUsRegion(item.region))
-    ?.map((item) => {
-      const platform = item.platformTitle || entityLabel(item.platform);
-      return [platform, formatVersion(item.version), formatSizeMb(item.size)].filter(Boolean).join(" - ");
-    })
-    .filter(Boolean);
-
-  return sizes?.join("، ") || "";
+  const rows = (game.platformDownloadLinks || [])
+    .map((item) => ({
+      platform: item.platformTitle || entityLabel(item.platform),
+      region: item.region,
+      version: formatVersion(item.version),
+      size: formatSizeMb(item.size),
+    }))
+    .filter((item) => item.size);
+  const usPlatforms = new Set(rows.filter((item) => isUsRegion(item.region)).map((item) => item.platform));
+  return rows
+    .filter((item) => isUsRegion(item.region) || !usPlatforms.has(item.platform))
+    .map(({ platform, version, size }) => [platform, version, size].filter(Boolean).join(" - "))
+    .join("، ");
 }
 
 function latinToPersian(value: string | number) {
@@ -719,7 +723,7 @@ export default async function GameDetailPage({ params }: PageProps) {
     .filter(Boolean)
     .join("، ");
   const psxHubPlatformSizes = formatPsxHubPlatformSizes(game);
-  const platformSizeValue = game.platformDownloadLinks?.length ? psxHubPlatformSizes : platformSizes;
+  const platformSizeValue = psxHubPlatformSizes || platformSizes;
   const extraEditions = formatGameEditions(game);
   const relatedGames =
     game.relatedGames?.length
