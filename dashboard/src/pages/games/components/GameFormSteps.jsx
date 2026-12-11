@@ -1557,23 +1557,24 @@ function InlineImageUploadButton({ altValue = "", image, name, onAltChange, onCh
 }
 
 function DlcRowsEditor({ imageUploadState = {}, items = [], onChange, onDeleteUploadedImage, onImageUpload, title, typeOptions }) {
-  const rows = items.length ? items : [{ title: "", type: "", image: "", versionSize: "" }];
+  const emptyRow = { title: "", type: "", image: "", versionSize: "" };
+  const rows = items.length ? items : [emptyRow];
+  const [descriptionVisibility, setDescriptionVisibility] = React.useState([]);
+  const descriptionId = React.useId();
 
   const updateItem = (index, patch) => {
-    const next = rows.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item));
-    onChange?.(
-      next.filter(
-        (item) =>
-          String(item.title || "").trim() ||
-          String(item.type || "").trim() ||
-          String(item.versionSize || "").trim() ||
-          item.image
+    onChange?.((currentItems) =>
+      (currentItems?.length ? currentItems : [emptyRow]).map((item, itemIndex) =>
+        itemIndex === index ? { ...item, ...patch } : item
       )
     );
   };
 
-  const addItem = () => onChange?.([...rows, { title: "", type: "", image: "", versionSize: "" }]);
-  const removeItem = (index) => onChange?.(rows.filter((_, itemIndex) => itemIndex !== index));
+  const addItem = () => onChange?.([...rows, emptyRow]);
+  const removeItem = (index) => {
+    setDescriptionVisibility((previous) => previous.filter((_, itemIndex) => itemIndex !== index));
+    onChange?.(rows.filter((_, itemIndex) => itemIndex !== index));
+  };
 
   return (
     <div className="space-y-3  bg-white dark:bg-black p-4">
@@ -1588,61 +1589,89 @@ function DlcRowsEditor({ imageUploadState = {}, items = [], onChange, onDeleteUp
         </button>
       </div>
       <div className="space-y-4">
-        {rows.map((item, index) => (
-          <div className="space-y-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-4" key={`${title}-${index}`}>
-            <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_48px]">
-              <TextField
-                label="عنوان DLC"
-                name={`${title}-title-${index}`}
-                onChange={(event) => updateItem(index, { title: event.target.value })}
-                placeholder="مثلا Midnight Expansion"
-                value={item.title}
-              />
-              <SingleSelectDropdown
-                label="نوع DLC"
-                name={`${title}-type-${index}`}
-                onChange={(event) => updateItem(index, { type: event.target.value })}
-                options={typeOptions}
-                value={item.type}
-              />
-              <TextField
-                label="حجم (MB)"
-                name={`${title}-versionSize-${index}`}
-                onChange={(event) => updateItem(index, { versionSize: event.target.value })}
-                placeholder="مثلا 5120"
-                type="number"
-                value={item.versionSize}
-              />
-              <InlineImageUploadButton
-                altValue={item.image?.alt || ""}
-                image={item.image}
-                name={`dlcImages-${index}`}
-                onAltChange={(alt) => updateItem(index, { image: withMediaAlt(item.image, alt) })}
-                onChange={async (file) => {
-                  const media = await onImageUpload?.(`dlcs-${index}`, file, {
-                    resizeFit: "cover",
-                    resizeHeight: 768,
-                    resizeWidth: 768,
-                  });
-                  if (media) updateItem(index, { image: withMediaAlt(media, item.image?.alt || "") });
-                }}
-                onRemove={async () => {
-                  await onDeleteUploadedImage?.(`dlcs-${index}`, item.image);
-                  updateItem(index, { image: "" });
-                }}
-                state={imageUploadState[`dlcs-${index}`]}
-                title="افزودن تصویر DLC"
-              />
-              <button
-                className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 transition hover:border-red-500 hover:text-red-400"
-                onClick={() => removeItem(index)}
-                type="button"
-              >
-                <Trash className="h-4 w-4" />
-              </button>
+        {rows.map((item, index) => {
+          const descriptionOpen = descriptionVisibility[index] ?? Boolean(item.description);
+          const panelId = `${descriptionId}-${index}`;
+          return (
+            <div className="space-y-3 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50 dark:bg-zinc-950 p-4" key={`${title}-${index}`}>
+              <div className="grid items-end gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto_auto]">
+                <TextField
+                  label="عنوان DLC"
+                  name={`${title}-title-${index}`}
+                  onChange={(event) => updateItem(index, { title: event.target.value })}
+                  placeholder="مثلا Midnight Expansion"
+                  value={item.title}
+                />
+                <SingleSelectDropdown
+                  label="نوع DLC"
+                  name={`${title}-type-${index}`}
+                  onChange={(event) => updateItem(index, { type: event.target.value })}
+                  options={typeOptions}
+                  value={item.type}
+                />
+                <TextField
+                  label="حجم (MB)"
+                  name={`${title}-versionSize-${index}`}
+                  onChange={(event) => updateItem(index, { versionSize: event.target.value })}
+                  placeholder="مثلا 5120"
+                  type="number"
+                  value={item.versionSize}
+                />
+                <InlineImageUploadButton
+                  altValue={item.image?.alt || ""}
+                  image={item.image}
+                  name={`dlcImages-${index}`}
+                  onAltChange={(alt) => updateItem(index, { image: withMediaAlt(item.image, alt) })}
+                  onChange={async (file) => {
+                    const media = await onImageUpload?.(`dlcs-${index}`, file, {
+                      resizeFit: "cover",
+                      resizeHeight: 768,
+                      resizeWidth: 768,
+                    });
+                    if (media) updateItem(index, { image: withMediaAlt(media, item.image?.alt || "") });
+                  }}
+                  onRemove={async () => {
+                    await onDeleteUploadedImage?.(`dlcs-${index}`, item.image);
+                    updateItem(index, { image: "" });
+                  }}
+                  state={imageUploadState[`dlcs-${index}`]}
+                  title="افزودن تصویر DLC"
+                />
+                <div className="flex gap-2">
+                  <button
+                    aria-controls={panelId}
+                    aria-expanded={descriptionOpen}
+                    aria-label={descriptionOpen ? "بستن توضیحات DLC" : "باز کردن توضیحات DLC"}
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400"
+                    onClick={() => setDescriptionVisibility((previous) => {
+                      const next = [...previous];
+                      next[index] = !descriptionOpen;
+                      return next;
+                    })}
+                    type="button"
+                  >
+                    {descriptionOpen ? <span aria-hidden="true">−</span> : <Plus aria-hidden="true" />}
+                  </button>
+                  <button
+                    className="inline-flex h-12 w-12 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 transition hover:border-red-500 hover:text-red-400"
+                    onClick={() => removeItem(index)}
+                    type="button"
+                  >
+                    <Trash className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+              <div hidden={!descriptionOpen} id={panelId}>
+                <TextareaField
+                  label="معرفی یا خلاصهٔ داستان DLC"
+                  name={panelId}
+                  onChange={(event) => updateItem(index, { description: event.target.value })}
+                  value={item.description ?? ""}
+                />
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );

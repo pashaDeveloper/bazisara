@@ -2516,6 +2516,7 @@ function normalizePayload(body, uploadedFiles, currentGame) {
       body.dlcs !== undefined
         ? parseObjectArray(body.dlcs, (item) => ({
             title: typeof item === "string" ? String(item).trim() : String(item?.title || "").trim(),
+            description: typeof item?.description === "string" ? item.description.trim() : "",
             type: typeof item === "string" ? "" : String(item?.type || "").trim(),
             versionSize: typeof item === "string" ? null : parseSizeMb(item?.versionSize),
             image: typeof item === "string" ? "" : item?.image || "",

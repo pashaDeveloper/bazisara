@@ -61,7 +61,10 @@ function buildGameSeoKeywords(title, extraKeywords = []) {
 }
 
 function buildGameDynamicTagNames(title) {
-  return buildGameSeoKeywords(title).filter((item) => item.length <= 100);
+  const gameTitle = String(title || "").trim();
+  if (!gameTitle) return [];
+
+  return uniqueList([...buildGameSeoKeywords(gameTitle), limitText(`DLC ${gameTitle}`, 80)]);
 }
 
 function buildGameSeoPayload(game = {}) {

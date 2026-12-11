@@ -172,6 +172,7 @@ const gameFilterValueSchema = new mongoose.Schema(
 const dlcSchema = new mongoose.Schema(
   {
     title: { type: String, trim: true, default: "" },
+    description: { type: String, trim: true, default: "" },
     type: { type: String, trim: true, default: "" },
     image: mediaSchema,
     versionSize: { type: Number, default: null, set: parseSizeMb },

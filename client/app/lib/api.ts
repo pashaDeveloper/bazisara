@@ -103,6 +103,7 @@ export type Game = {
   }>;
   dlcs?: Array<{
     title?: string;
+    description?: string;
     type?: string;
     versionSize?: number | string | null;
     image?: Media;

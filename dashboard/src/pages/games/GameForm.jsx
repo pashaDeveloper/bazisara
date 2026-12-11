@@ -542,6 +542,7 @@ function toDlcArray(value) {
     .map((item) => ({
       externalId: item?.externalId ?? item?.id ?? "",
       title: String(item?.title || "").trim(),
+      description: String(item?.description || "").trim(),
       type: String(item?.type || "").trim().toLowerCase() === "dlc" ? "dlc" : String(item?.type || "").trim(),
       version: String(item?.version || "").trim(),
       versionSize: parseSizeMb(item?.versionSize ?? item?.size),
@@ -567,6 +568,7 @@ function toDlcArray(value) {
     .filter(
       (item) =>
         item.title ||
+        item.description ||
         item.type ||
         item.versionSize !== null ||
         item.image ||
@@ -897,6 +899,7 @@ function GameForm({ mode = "create" }) {
   const tempUploadedImagesRef = useRef(new Map());
   const screenshotNumbersRef = useRef(new Map());
   const didSaveRef = useRef(false);
+  const tagsEditedRef = useRef(false);
   const didUnmountRef = useRef(false);
   const psxHubSuggestRequestRef = useRef(0);
   const psxHubSelectedTitleRef = useRef("");
@@ -1342,6 +1345,7 @@ function GameForm({ mode = "create" }) {
         }
         await refetchTags();
       }
+      tagsEditedRef.current = true;
       setForm((prev) => ({
         ...prev,
         tags: prev.tags.includes(tag._id)
@@ -1510,7 +1514,8 @@ function GameForm({ mode = "create" }) {
   };
 
   const setArrayField = (name, value) => {
-    setForm((prev) => ({ ...prev, [name]: value }));
+    if (name === "tags") tagsEditedRef.current = true;
+    setForm((prev) => ({ ...prev, [name]: typeof value === "function" ? value(prev[name]) : value }));
   };
 
   const openQuickCreate = (type, target = {}) => {
@@ -1571,6 +1576,7 @@ function GameForm({ mode = "create" }) {
     if (!createdId || !quickCreate?.target?.field) return;
 
     const { field, index } = quickCreate.target;
+    if (field === "tags") tagsEditedRef.current = true;
     setForm((prev) => {
       if (field === "category") return { ...prev, category: createdId };
 
@@ -1973,6 +1979,7 @@ function GameForm({ mode = "create" }) {
 
     Object.entries(normalizedForm).forEach(([key, value]) => {
       if (key === "psxHubApiTitle" || key === "shortDescription") return;
+      if (key === "tags" && !isEdit && !tagsEditedRef.current && !value.length) return;
       if (key === "cover" || key === "desktopCover" || key === "mobileCover" || key === "patchImage") {
         if (value instanceof File) formData.append(key, value);
         else if (isMediaObject(value)) formData.append(key, JSON.stringify(value));
@@ -2025,6 +2032,7 @@ function GameForm({ mode = "create" }) {
       if (key === "dlcs") {
         const dlcPayload = (value || []).map((item) => ({
           title: String(item?.title || "").trim(),
+          description: String(item?.description || "").trim(),
           type: String(item?.type || "").trim(),
           versionSize: parseSizeMb(item?.versionSize),
           image: isMediaObject(item?.image) ? item.image : typeof item?.image === "string" ? item.image : item?.image?.url || "",

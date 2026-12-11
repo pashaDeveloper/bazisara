@@ -121,8 +121,16 @@ function formatGameEditions(game: Game) {
   return editions?.join("، ") || "";
 }
 
-function isUsRegion(value?: string | null) {
-  return String(value || "").trim().toUpperCase() === "US";
+const sizeRegionPriority = [
+  /^(?:US|USA|NA|AMERICA|NORTHAMERICA|UNITEDSTATES|R1|REGION1)$/,
+  /^(?:EU|EUR|EUROPE|PAL|UK|GB|R2|REGION2)$/,
+  /^(?:AS|ASI|ASIA|HK|HKG|R3|REGION3)$/,
+];
+
+function getSizeRegionPriority(value?: string | null) {
+  const region = String(value || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+  const priority = sizeRegionPriority.findIndex((pattern) => pattern.test(region));
+  return priority === -1 ? sizeRegionPriority.length : priority;
 }
 
 function formatVersion(value?: string | null) {
@@ -144,18 +152,28 @@ function formatSizeMb(value?: string | number | null) {
 }
 
 function formatPsxHubPlatformSizes(game: Game) {
-  const rows = (game.platformDownloadLinks || [])
-    .map((item) => ({
-      platform: item.platformTitle || entityLabel(item.platform),
-      region: item.region,
-      version: formatVersion(item.version),
-      size: formatSizeMb(item.size),
-    }))
-    .filter((item) => item.size);
-  const usPlatforms = new Set(rows.filter((item) => isUsRegion(item.region)).map((item) => item.platform));
-  return rows
-    .filter((item) => isUsRegion(item.region) || !usPlatforms.has(item.platform))
-    .map(({ platform, version, size }) => [platform, version, size].filter(Boolean).join(" - "))
+  const preferredSizes = new Map<string, { label: string; priority: number }>();
+
+  for (const item of game.platformDownloadLinks || []) {
+    const size = formatSizeMb(item.size);
+    if (!size) continue;
+
+    const savedPlatform = entityLabel(item.platform);
+    const platform = item.platformTitle?.trim() || savedPlatform;
+    const platformKey = (typeof item.platform === "object" ? savedPlatform || platform : platform)
+      .toLowerCase()
+      .replace(/\s+/g, "");
+    const priority = getSizeRegionPriority(item.region);
+    const current = preferredSizes.get(platformKey);
+    if (current && current.priority <= priority) continue;
+
+    preferredSizes.set(platformKey, {
+      label: [platform, formatVersion(item.version), size].filter(Boolean).join(" - "),
+      priority,
+    });
+  }
+
+  return Array.from(preferredSizes.values(), (item) => item.label)
     .join("، ");
 }
 
