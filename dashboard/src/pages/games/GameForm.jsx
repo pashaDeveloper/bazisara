@@ -1,3 +1,4 @@
+import { syncPlatformReleases } from "./platformReleases";
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -1412,6 +1413,8 @@ function GameForm({ mode = "create" }) {
       media: item,
     }));
 
+    const releases = toPlatformReleaseArray(game.platformReleases, game.platforms, game.releaseDate);
+    const gamePlatforms = [...new Set([...toIdArray(game.platforms), ...releases.map((row) => row.platform)].filter(Boolean))];
     setForm({
       ...initialForm,
       title: game.title || "",
@@ -1432,8 +1435,8 @@ function GameForm({ mode = "create" }) {
       gameKeywords: toIdArray(game.gameKeywords),
       searchTitles: toSearchTitleArray(game.searchTitles),
       collections: toIdArray(game.collections),
-      platforms: toIdArray(game.platforms),
-      platformReleases: toPlatformReleaseArray(game.platformReleases, game.platforms, game.releaseDate),
+      platforms: gamePlatforms,
+      platformReleases: syncPlatformReleases(releases, gamePlatforms),
       platformSizes: toObjectArray(game.platformSizes),
       platformDownloadLinks: toPlatformDownloadLinkArray(game.platformDownloadLinks),
       gameModes: game.gameModes || [],
@@ -1515,7 +1518,13 @@ function GameForm({ mode = "create" }) {
 
   const setArrayField = (name, value) => {
     if (name === "tags") tagsEditedRef.current = true;
-    setForm((prev) => ({ ...prev, [name]: typeof value === "function" ? value(prev[name]) : value }));
+    setForm((prev) => {
+      const next = typeof value === "function" ? value(prev[name]) : value;
+      if (name === "platforms") {
+        return { ...prev, platforms: next, platformReleases: syncPlatformReleases(prev.platformReleases, next) };
+      }
+      return { ...prev, [name]: next };
+    });
   };
 
   const openQuickCreate = (type, target = {}) => {
@@ -1578,13 +1587,15 @@ function GameForm({ mode = "create" }) {
     const { field, index } = quickCreate.target;
     if (field === "tags") tagsEditedRef.current = true;
     setForm((prev) => {
+      if (field === "platforms") {
+        const platforms = [...new Set([...prev.platforms, createdId])];
+        return { ...prev, platforms, platformReleases: syncPlatformReleases(prev.platformReleases, platforms) };
+      }
       if (field === "category") return { ...prev, category: createdId };
 
-      if (field === "platformReleases" || field === "platformSizes" || field === "platformDownloadLinks") {
+      if (field === "platformSizes" || field === "platformDownloadLinks") {
         const fallbackRow =
-          field === "platformReleases"
-            ? { platform: "", releaseDate: "" }
-            : field === "platformDownloadLinks"
+          field === "platformDownloadLinks"
               ? { platform: "", platformTitle: "", platformDescription: "", titleId: "", region: "", regionDescription: "", version: "", size: "", downloadUrl: "", sourceUrl: "", notes: "", parts: [] }
               : { platform: "", variant: "", size: "" };
         const rows = Array.isArray(prev[field]) && prev[field].length ? [...prev[field]] : [fallbackRow];
@@ -2253,7 +2264,7 @@ function GameForm({ mode = "create" }) {
       case "sizes":
         return (
           <div className="space-y-4">
-            <PlatformReleasesStep form={form} onQuickCreate={openQuickCreate} platformOptions={platformOptions} setArrayField={setArrayField} />
+            <PlatformReleasesStep form={form} platformOptions={platformOptions} setArrayField={setArrayField} />
             <PlatformDownloadLinksStep
               form={form}
               onApplyPsxHubMatch={applyPsxHubDownloads}

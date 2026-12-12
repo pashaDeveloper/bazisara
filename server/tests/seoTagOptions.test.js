@@ -24,13 +24,22 @@ test("tag selector returns every active tag without the paginated listing limit"
   }
 });
 
-test("each game receives one purchase SEO suggestion per selected platform", async () => {
+test("each game receives purchase and download SEO suggestions per selected platform", async () => {
   const { buildSelectableSeoTags, makeSeoTagSlug } = await import("../../dashboard/src/pages/games/gameSeoTags.js");
   assert.deepEqual(buildSelectableSeoTags(" GTA V ", ["PS5", "Xbox Series X|S", " PS5 "]), [
-    "خرید GTA V برای PS5", "خرید GTA V برای Xbox Series X|S",
+    "خرید GTA V برای PS5", "دانلود GTA V برای PS5", "خرید GTA V برای Xbox Series X|S", "دانلود GTA V برای Xbox Series X|S",
   ]);
   assert.deepEqual(buildSelectableSeoTags(" ", ["PS5"]), []);
   assert.deepEqual(buildSelectableSeoTags("Dead Space"), []);
-  assert.deepEqual(buildSelectableSeoTags("Dead Space", ["PC"]), ["خرید Dead Space برای PC"]);
+  assert.deepEqual(buildSelectableSeoTags("Dead Space", ["PC"]), ["خرید Dead Space برای PC", "دانلود Dead Space برای PC"]);
   assert.equal(makeSeoTagSlug(" GTA_V PS5 "), "gta-v-ps5");
+});
+
+test("release rows follow selection and preserve dates", async () => {
+  const { syncPlatformReleases } = await import("../../dashboard/src/pages/games/platformReleases.js");
+  const pc = { platform: "pc", releaseDate: "2025-01-01" };
+  const rows = syncPlatformReleases([pc], ["pc", "ps5", "ps5"]);
+  assert.deepEqual(rows, [pc, { platform: "ps5", releaseDate: "" }]);
+  assert.deepEqual(syncPlatformReleases(rows, []), []);
+  assert.deepEqual(syncPlatformReleases(rows, ["pc"]), [pc]);
 });

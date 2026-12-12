@@ -1095,56 +1095,25 @@ function ObjectRowsEditor({ columns, items = [], onChange, onCreatePlatform, tit
   );
 }
 
-function PlatformReleaseRowsEditor({ items = [], onChange, onCreatePlatform, platformOptions }) {
-  const rows = items.length ? items : [{ platform: "", releaseDate: "" }];
-
-  const updateItem = (index, patch) => {
-    const next = rows.map((item, itemIndex) => (itemIndex === index ? { ...item, ...patch } : item));
-    onChange?.(next.filter((item) => String(item.platform || "").trim() || String(item.releaseDate || "").trim()));
-  };
-
-  const addItem = () => onChange?.([...rows, { platform: "", releaseDate: "" }]);
-  const removeItem = (index) => onChange?.(rows.filter((_, itemIndex) => itemIndex !== index));
-
+function PlatformReleaseRowsEditor({ items, onChange, platformOptions }) {
   return (
     <div className="platform-release-font space-y-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black p-4">
-      <div className="flex items-center justify-between gap-3">
-        <span className="text-sm text-zinc-700 dark:text-zinc-300">تاریخ انتشار پلتفرم‌ها</span>
-        <button
-          className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-800 dark:text-zinc-200 transition hover:border-white hover:text-zinc-950 dark:text-white"
-          onClick={addItem}
-          type="button"
-        >
-          <Plus />
-        </button>
-      </div>
-      <div className="space-y-3">
-        {rows.map((item, index) => (
-          <div className="platform-release-font grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px]" key={`platform-release-${index}`}>
-            <QuickCreateField label="پلتفرم" onCreate={() => onCreatePlatform?.({ field: "platformReleases", index })}>
-              <SingleSelectDropdown
-                label="پلتفرم"
-                name={`platform-release-platform-${index}`}
-                onChange={(event) => updateItem(index, { platform: event.target.value })}
-                options={platformOptions}
-                value={item.platform}
-              />
-            </QuickCreateField>
-            <DatePickerField
-              label="تاریخ انتشار"
-              onChange={(value) => updateItem(index, { releaseDate: value })}
-              value={item.releaseDate}
-            />
-            <button
-              className="mt-6 inline-flex h-10 w-10 items-center justify-center rounded-xl border border-zinc-200 dark:border-zinc-800 text-zinc-600 dark:text-zinc-400 transition hover:border-red-500 hover:text-red-400"
-              onClick={() => removeItem(index)}
-              type="button"
-            >
-              <Trash className="h-4 w-4" />
-            </button>
-          </div>
-        ))}
-      </div>
+      <span className="text-sm text-zinc-700 dark:text-zinc-300">تاریخ انتشار پلتفرم‌ها</span>
+      {!items.length && <p className="text-sm text-zinc-500">ابتدا پلتفرم‌های بازی را انتخاب کنید.</p>}
+      {items.map((item) => (
+        <div key={item.platform} className="grid items-center gap-3 md:grid-cols-2">
+          <span className="text-sm text-zinc-800 dark:text-zinc-200">
+            {platformOptions.find((option) => option.value === item.platform)?.label || item.platform}
+          </span>
+          <DatePickerField
+            label="تاریخ انتشار"
+            onChange={(releaseDate) => onChange(items.map((row) =>
+              row.platform === item.platform ? { ...row, releaseDate } : row
+            ))}
+            value={item.releaseDate}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -2666,12 +2635,11 @@ export function RelationsStep({
   );
 }
 
-export function PlatformReleasesStep({ form, onQuickCreate, platformOptions, setArrayField }) {
+export function PlatformReleasesStep({ form, platformOptions, setArrayField }) {
   return (
     <PlatformReleaseRowsEditor
       items={form.platformReleases}
       onChange={(value) => setArrayField("platformReleases", value)}
-      onCreatePlatform={(target) => onQuickCreate?.("platform", target)}
       platformOptions={platformOptions}
     />
   );

@@ -9,5 +9,8 @@ export function buildSelectableSeoTags(title, platformNames = []) {
   const gameName = String(title || "").trim();
   if (!gameName) return [];
   return [...new Set(platformNames.map((name) => name.trim()).filter(Boolean))]
-    .map((platformName) => `خرید ${gameName} برای ${platformName}`);
+    .flatMap((platformName) => [
+      `خرید ${gameName} برای ${platformName}`,
+      `دانلود ${gameName} برای ${platformName}`,
+    ]);
 }
