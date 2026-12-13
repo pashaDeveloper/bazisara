@@ -43,3 +43,35 @@ test("release rows follow selection and preserve dates", async () => {
   assert.deepEqual(syncPlatformReleases(rows, []), []);
   assert.deepEqual(syncPlatformReleases(rows, ["pc"]), [pc]);
 });
+
+test("parent releases retain legacy dates and edits across sibling selections", async () => {
+  const { releaseRoots, parentReleaseRows } = await import("../../dashboard/src/pages/games/platformReleases.js");
+  const roots = releaseRoots([{ _id: "ps", children: [
+    { _id: "a", children: [{ _id: "slim" }] }, { _id: "b" },
+  ] }, { _id: "pc" }]);
+  const legacy = { platform: "slim", releaseDate: "02-29-2024" };
+  const edited = { platform: "ps", releaseDate: "03-01-2024" };
+  assert.deepEqual(parentReleaseRows([legacy], ["slim", "b"], roots),
+    [{ ...legacy, platform: "ps" }]);
+  assert.deepEqual(parentReleaseRows([legacy, edited], ["b", "ps"], roots), [edited]);
+  assert.deepEqual(parentReleaseRows([edited], ["pc"], roots), [{ platform: "pc", releaseDate: "" }]);
+  assert.deepEqual(parentReleaseRows([], ["b"], roots), [{ platform: "ps", releaseDate: "" }]);
+});
+
+test("release dates reject incomplete dates and calendar rollover", async () => {
+  const { parseInputDate, formatDateForInput } = await import("../../dashboard/src/pages/games/gameFormUtils.js");
+  assert.equal(formatDateForInput(parseInputDate("02-29-2024")), "02-29-2024");
+  for (const value of ["02-29-2023", "12-31-20", "13-01-2025", "04-31-2025"]) {
+    assert.equal(parseInputDate(value), undefined);
+  }
+});
+
+test("manual releases survive reload without selecting the platform for the game", async () => {
+  const { releaseRoots, gameReleaseRows } = await import("../../dashboard/src/pages/games/platformReleases.js");
+  const roots = releaseRoots([{ _id: "ps", children: [{ _id: "ps5" }] }, { _id: "pc" }]);
+  const manual = { platform: "ps", releaseDate: "11-14-2024" };
+  assert.deepEqual(gameReleaseRows([manual], [], roots), [manual]);
+  assert.deepEqual(gameReleaseRows([manual], ["ps5"], roots), [manual]);
+  assert.deepEqual(gameReleaseRows([manual], ["pc"], roots), [{ platform: "pc", releaseDate: "" }, manual]);
+  assert.deepEqual(gameReleaseRows([], [], roots), []);
+});

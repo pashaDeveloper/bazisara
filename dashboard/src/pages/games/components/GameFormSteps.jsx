@@ -1,4 +1,5 @@
 ﻿import React from "react";
+import { parseInputDate } from "../gameFormUtils";
 import CloudUpload from "@/components/icons/CloudUpload";
 import SocialLinksInput from "@/components/shared/SocialLinksInput";
 import FormPageBuilder from "@/components/shared/input/FormPageBuilder";
@@ -1095,24 +1096,69 @@ function ObjectRowsEditor({ columns, items = [], onChange, onCreatePlatform, tit
   );
 }
 
+function PlatformReleaseRow({ item, label, onChange, onDelete, startEditing }) {
+  const [editing, setEditing] = React.useState(startEditing);
+  const valid = Boolean(parseInputDate(item.releaseDate));
+  return (
+    <div className="grid items-center gap-3 text-sm text-zinc-800 dark:text-zinc-200 md:grid-cols-3">
+      <span>{label}</span>
+      {editing ? (
+        <div>
+          <DatePickerField label="تاریخ انتشار" value={item.releaseDate} onChange={onChange} />
+          {item.releaseDate && !valid && <span className="text-red-500">تاریخ معتبر وارد کنید</span>}
+        </div>
+      ) : (
+        <span dir="ltr">{item.releaseDate || "—"}</span>
+      )}
+      <div className="flex items-center gap-4">
+        {!editing && (
+          <button type="button" className="text-blue-500" onClick={() => setEditing(true)}>
+            {item.releaseDate ? "ویرایش" : "افزودن تاریخ"}
+          </button>
+        )}
+        {(editing || item.releaseDate) && (
+          <button type="button" className="text-red-500" onClick={() => { onDelete(); setEditing(false); }}>حذف</button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function PlatformReleaseRowsEditor({ items, onChange, platformOptions }) {
+  const [adding, setAdding] = React.useState(false);
+  const [newPlatform, setNewPlatform] = React.useState("");
+  const available = platformOptions.filter(({ value }) => !items.some((row) => row.platform === value));
+  const addPlatform = (event) => {
+    const platform = event.target.value;
+    if (!available.some((option) => option.value === platform)) return;
+    onChange([...items, { platform, releaseDate: "" }]);
+    setNewPlatform(platform);
+    setAdding(false);
+  };
   return (
     <div className="platform-release-font space-y-3 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black p-4">
-      <span className="text-sm text-zinc-700 dark:text-zinc-300">تاریخ انتشار پلتفرم‌ها</span>
-      {!items.length && <p className="text-sm text-zinc-500">ابتدا پلتفرم‌های بازی را انتخاب کنید.</p>}
+      <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <span className="text-zinc-700 dark:text-zinc-300">تاریخ انتشار پلتفرم‌ها</span>
+        <button type="button" className="text-blue-500 disabled:opacity-50" disabled={!available.length}
+          aria-expanded={adding && !!available.length} onClick={() => setAdding(!adding)}>
+          + افزودن تاریخ انتشار
+        </button>
+      </div>
+      {adding && available.length > 0 && (
+        <SingleSelectDropdown label="پلتفرم مادر" name="newReleasePlatform"
+          options={available} value="" onChange={addPlatform} />
+      )}
       {items.map((item) => (
-        <div key={item.platform} className="grid items-center gap-3 md:grid-cols-2">
-          <span className="text-sm text-zinc-800 dark:text-zinc-200">
-            {platformOptions.find((option) => option.value === item.platform)?.label || item.platform}
-          </span>
-          <DatePickerField
-            label="تاریخ انتشار"
-            onChange={(releaseDate) => onChange(items.map((row) =>
-              row.platform === item.platform ? { ...row, releaseDate } : row
-            ))}
-            value={item.releaseDate}
-          />
-        </div>
+        <PlatformReleaseRow
+          key={item.platform}
+          startEditing={newPlatform === item.platform}
+          onDelete={() => onChange(items.filter((row) => row.platform !== item.platform))}
+          item={item}
+          label={platformOptions.find((option) => option.value === item.platform)?.label}
+          onChange={(releaseDate) => onChange(items.map((row) =>
+            row.platform === item.platform ? { ...row, releaseDate } : row
+          ))}
+        />
       ))}
     </div>
   );
@@ -2635,10 +2681,10 @@ export function RelationsStep({
   );
 }
 
-export function PlatformReleasesStep({ form, platformOptions, setArrayField }) {
+export function PlatformReleasesStep({ items, platformOptions, setArrayField }) {
   return (
     <PlatformReleaseRowsEditor
-      items={form.platformReleases}
+      items={items}
       onChange={(value) => setArrayField("platformReleases", value)}
       platformOptions={platformOptions}
     />

@@ -153,15 +153,7 @@ export function DatePickerField({ label, onChange, value }) {
 
   const formatDateInput = (input) => {
     const normalized = normalizeDigits(input).trim();
-    const separatedParts = normalized.split(/[/-]/).filter(Boolean);
-
-    if (separatedParts.length === 3) {
-      const [month, day, year] = separatedParts.map((part) => part.replace(/[^0-9]/g, ""));
-      if (month && day && year) {
-        return `${month.padStart(2, "0").slice(0, 2)}-${day.padStart(2, "0").slice(0, 2)}-${year.slice(0, 4)}`;
-      }
-    }
-
+    if (/[/-]/.test(normalized)) return normalized.replace(/[^0-9/-]/g, "").slice(0, 10);
     const digits = normalized.replace(/[^0-9]/g, "").slice(0, 8);
 
     if (digits.length <= 2) return digits;
@@ -198,6 +190,7 @@ export function DatePickerField({ label, onChange, value }) {
       <div className="relative">
         <input
           className="h-10 w-full border bg-white py-2 pl-3 pr-14 text-sm text-zinc-900 outline-none transition focus:border-green-400 focus:ring-0 dark:bg-[#0a2d4d] dark:text-gray-100 dark:focus:border-blue-500"
+          dir="ltr"
           inputMode="numeric"
           placeholder="MM-DD-YYYY"
           value={textValue}

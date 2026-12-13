@@ -27,13 +27,16 @@ export function formatDateForInput(date) {
 }
 
 export function parseInputDate(value) {
-  if (!value) return undefined;
+  if (!/^(?:\d{1,2}[/-]\d{1,2}[/-]\d{4}|\d{4}[/-]\d{1,2}[/-]\d{1,2})$/.test(value)) return undefined;
   const parts = String(value).split(/[/-]/).map(Number);
   if (parts.length !== 3) return undefined;
   const [first, second, third] = parts;
   const [year, month, day] = first > 31 ? [first, second, third] : [third, first, second];
   if (!year || !month || !day) return undefined;
-  return new Date(year, month - 1, day);
+  const date = new Date(year, month - 1, day);
+  return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day
+    ? date
+    : undefined;
 }
 
 export function normalizeOptionValue(value, options, fallback = "") {

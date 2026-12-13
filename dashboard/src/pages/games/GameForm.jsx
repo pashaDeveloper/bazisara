@@ -1,4 +1,4 @@
-import { syncPlatformReleases } from "./platformReleases";
+import { gameReleaseRows, releaseRoots } from "./platformReleases";
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import toast from "react-hot-toast";
@@ -29,7 +29,7 @@ import {
   launcherOptions,
   offlinePlayerOptions,
 } from "./gameOptions";
-import { formatDate, makeGameSlug, normalizeOptionValue, toIdArray } from "./gameFormUtils";
+import { formatDateForInput, parseInputDate, formatDate, makeGameSlug, normalizeOptionValue, toIdArray } from "./gameFormUtils";
 import { useCreatePlatformMutation, useGetPlatformsQuery } from "@/services/platformApi";
 import { useCreateGameCollectionMutation, useGetGameCollectionsQuery } from "@/services/gameCollectionApi";
 import { useCreateGameKeywordMutation, useGetGameKeywordsQuery } from "@/services/gameKeywordApi";
@@ -936,6 +936,8 @@ function GameForm({ mode = "create" }) {
   const [translateGameIntro] = useTranslateGameIntroMutation();
   const [translateSearchTitleSlug] = useTranslateGameSearchTitleSlugMutation();
   const platforms = useMemo(() => flattenPlatforms(platformsData?.data || []), [platformsData]);
+  const roots = useMemo(() => releaseRoots(platformsData?.data || []), [platformsData]);
+  const releaseRows = gameReleaseRows(form.platformReleases, form.platforms, roots);
   const platformOptions = useMemo(() => platforms.map((item) => ({ label: item.label, value: item._id })), [platforms]);
 
   const getImageNamingOptions = (uploadKey) => {
@@ -1414,7 +1416,7 @@ function GameForm({ mode = "create" }) {
     }));
 
     const releases = toPlatformReleaseArray(game.platformReleases, game.platforms, game.releaseDate);
-    const gamePlatforms = [...new Set([...toIdArray(game.platforms), ...releases.map((row) => row.platform)].filter(Boolean))];
+    const gamePlatforms = toIdArray(game.platforms);
     setForm({
       ...initialForm,
       title: game.title || "",
@@ -1436,7 +1438,7 @@ function GameForm({ mode = "create" }) {
       searchTitles: toSearchTitleArray(game.searchTitles),
       collections: toIdArray(game.collections),
       platforms: gamePlatforms,
-      platformReleases: syncPlatformReleases(releases, gamePlatforms),
+      platformReleases: releases.filter((row) => row.releaseDate),
       platformSizes: toObjectArray(game.platformSizes),
       platformDownloadLinks: toPlatformDownloadLinkArray(game.platformDownloadLinks),
       gameModes: game.gameModes || [],
@@ -1520,8 +1522,9 @@ function GameForm({ mode = "create" }) {
     if (name === "tags") tagsEditedRef.current = true;
     setForm((prev) => {
       const next = typeof value === "function" ? value(prev[name]) : value;
-      if (name === "platforms") {
-        return { ...prev, platforms: next, platformReleases: syncPlatformReleases(prev.platformReleases, next) };
+      if (name === "platformReleases") {
+        const selected = new Set(prev.platforms.map((id) => roots.get(id)));
+        return { ...prev, platformReleases: next.filter((row) => row.releaseDate || !selected.has(row.platform)) };
       }
       return { ...prev, [name]: next };
     });
@@ -1589,7 +1592,7 @@ function GameForm({ mode = "create" }) {
     setForm((prev) => {
       if (field === "platforms") {
         const platforms = [...new Set([...prev.platforms, createdId])];
-        return { ...prev, platforms, platformReleases: syncPlatformReleases(prev.platformReleases, platforms) };
+        return { ...prev, platforms };
       }
       if (field === "category") return { ...prev, category: createdId };
 
@@ -1975,7 +1978,6 @@ function GameForm({ mode = "create" }) {
       ...new Set(
         [
           ...(form.platforms || []),
-          ...(form.platformReleases || []).map((item) => item.platform),
           ...(form.platformSizes || []).map((item) => item.platform),
           ...(form.platformDownloadLinks || []).map((item) => item.platform),
         ]
@@ -1986,6 +1988,11 @@ function GameForm({ mode = "create" }) {
     const normalizedForm = {
       ...form,
       platforms: derivedPlatforms,
+      platformReleases: releaseRows.filter((row) => row.releaseDate).map((row) => ({
+        ...row,
+        releaseDate: formatDateForInput(parseInputDate(row.releaseDate)),
+      })),
+      ...(gameData?.data?.releaseDate && !releaseRows.some((row) => row.releaseDate) ? { releaseDate: "" } : {}),
     };
 
     Object.entries(normalizedForm).forEach(([key, value]) => {
@@ -2151,6 +2158,15 @@ function GameForm({ mode = "create" }) {
       return;
     }
 
+    if ((form.platforms.length || form.platformReleases.length) && !platformsData?.data) {
+      toast.error("فهرست پلتفرم‌ها هنوز دریافت نشده است");
+      return;
+    }
+    if (releaseRows.some(({ releaseDate }) => releaseDate && !parseInputDate(releaseDate))) {
+      toast.error("تاریخ انتشار پلتفرم‌ها را بررسی کنید");
+      return;
+    }
+
     if (!titleIsValid || !categoryIsValid) {
       toast.error(!titleIsValid ? "عنوان بازی را وارد کنید" : "دسته‌بندی بازی را انتخاب کنید", { id: "save-game" });
       return;
@@ -2264,7 +2280,11 @@ function GameForm({ mode = "create" }) {
       case "sizes":
         return (
           <div className="space-y-4">
-            <PlatformReleasesStep form={form} platformOptions={platformOptions} setArrayField={setArrayField} />
+            <PlatformReleasesStep
+              items={releaseRows}
+              platformOptions={platformOptions.filter(({ value }) => roots.get(value) === value)}
+              setArrayField={setArrayField}
+            />
             <PlatformDownloadLinksStep
               form={form}
               onApplyPsxHubMatch={applyPsxHubDownloads}
@@ -2300,7 +2320,6 @@ function GameForm({ mode = "create" }) {
     ...new Set(
       [
         ...(form.platforms || []),
-        ...(form.platformReleases || []).map((item) => item.platform),
         ...(form.platformSizes || []).map((item) => item.platform),
         ...(form.platformDownloadLinks || []).map((item) => item.platform),
       ].filter(Boolean)
@@ -2313,7 +2332,7 @@ function GameForm({ mode = "create" }) {
       const name = platform.name_en || platform.name_fa || platform.label;
       return name.replace(/^PlayStation\s+([345])$/i, "PS$1");
     });
-  const selectedPlatformReleases = (form.platformReleases || [])
+  const selectedPlatformReleases = releaseRows.filter((row) => row.releaseDate)
     .map((item) => ({
       label: platformOptions.find((option) => option.value === item.platform)?.label || "",
       releaseDate: item.releaseDate,
