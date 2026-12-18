@@ -1096,43 +1096,35 @@ function ObjectRowsEditor({ columns, items = [], onChange, onCreatePlatform, tit
   );
 }
 
-function PlatformReleaseRow({ item, label, onChange, onDelete, startEditing }) {
-  const [editing, setEditing] = React.useState(startEditing);
+function PlatformReleaseRow({ item, label, onChange, onDelete }) {
   const valid = Boolean(parseInputDate(item.releaseDate));
   return (
     <div className="grid items-center gap-3 text-sm text-zinc-800 dark:text-zinc-200 md:grid-cols-3">
       <span>{label}</span>
-      {editing ? (
-        <div>
-          <DatePickerField label="تاریخ انتشار" value={item.releaseDate} onChange={onChange} />
-          {item.releaseDate && !valid && <span className="text-red-500">تاریخ معتبر وارد کنید</span>}
-        </div>
-      ) : (
-        <span dir="ltr">{item.releaseDate || "—"}</span>
-      )}
-      <div className="flex items-center gap-4">
-        {!editing && (
-          <button type="button" className="text-blue-500" onClick={() => setEditing(true)}>
-            {item.releaseDate ? "ویرایش" : "افزودن تاریخ"}
-          </button>
-        )}
-        {(editing || item.releaseDate) && (
-          <button type="button" className="text-red-500" onClick={() => { onDelete(); setEditing(false); }}>حذف</button>
-        )}
+      <div>
+        <DatePickerField label="تاریخ انتشار" value={item.releaseDate} onChange={onChange} />
+        {item.releaseDate && !valid && <span className="text-red-500">تاریخ معتبر وارد کنید</span>}
       </div>
+      <button
+        type="button"
+        className="justify-self-start rounded-md p-2 text-red-500 hover:bg-red-500/10"
+        aria-label={`حذف تاریخ انتشار ${label || item.platform}`}
+        title="حذف تاریخ انتشار"
+        onClick={onDelete}
+      >
+        <Trash className="h-4 w-4" />
+      </button>
     </div>
   );
 }
 
 function PlatformReleaseRowsEditor({ items, onChange, platformOptions }) {
   const [adding, setAdding] = React.useState(false);
-  const [newPlatform, setNewPlatform] = React.useState("");
   const available = platformOptions.filter(({ value }) => !items.some((row) => row.platform === value));
   const addPlatform = (event) => {
     const platform = event.target.value;
     if (!available.some((option) => option.value === platform)) return;
     onChange([...items, { platform, releaseDate: "" }]);
-    setNewPlatform(platform);
     setAdding(false);
   };
   return (
@@ -1151,7 +1143,6 @@ function PlatformReleaseRowsEditor({ items, onChange, platformOptions }) {
       {items.map((item) => (
         <PlatformReleaseRow
           key={item.platform}
-          startEditing={newPlatform === item.platform}
           onDelete={() => onChange(items.filter((row) => row.platform !== item.platform))}
           item={item}
           label={platformOptions.find((option) => option.value === item.platform)?.label}
