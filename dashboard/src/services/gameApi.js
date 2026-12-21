@@ -42,23 +42,6 @@ export const gameApi = bazisaraApi.injectEndpoints({
         };
       },
     }),
-    suggestPlayStationGallery: builder.query({
-      query: (input) => {
-        const params =
-          typeof input === "object" && input !== null
-            ? {
-                ...(input.q ? { q: input.q } : {}),
-                ...(input.titleId ? { titleId: input.titleId } : {}),
-              }
-            : { q: input };
-
-        return {
-        url: "/games/playstation-gallery",
-        method: "GET",
-          params,
-        };
-      },
-    }),
     updateGame: builder.mutation({
       query: ({ id, formData }) => ({
         url: `/games/${id}`,
@@ -125,7 +108,6 @@ export const {
   useGetGamesQuery,
   useGetGameQuery,
   useSuggestGamesQuery,
-  useSuggestPlayStationGalleryQuery,
   useImportGameScoresMutation,
   useImportPsxHubDownloadsMutation,
   useFetchXboxAchievementsMutation,

@@ -1,3 +1,4 @@
+import { SingleSelectDropdown } from "@/components/shared/Dropdown";
 import { gameReleaseRows, releaseRoots } from "./platformReleases";
 ﻿import React, { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -955,90 +956,6 @@ function GameForm({ mode = "create" }) {
     if (uploadKey.startsWith("dlcs-")) return { mediaRole: "dlcImages", mediaIndex: Number(uploadKey.split("-")[1]) + 1 };
     if (uploadKey.startsWith("extraEditions-")) return { mediaRole: "extraEditionImages", mediaIndex: Number(uploadKey.split("-")[1]) + 1 };
     return { mediaRole: uploadKey };
-  };
-
-  const uploadRemoteImage = async (uploadKey, suggestion, options = {}) => {
-    const url = String(suggestion?.url || "").trim();
-    if (!url) return null;
-    const previousTempMedia = tempUploadedImagesRef.current.get(uploadKey);
-
-    try {
-      setImageUploadState((prev) => ({
-        ...prev,
-        [uploadKey]: {
-          error: "",
-          localPreview: url,
-          originalSize: null,
-          progress: 1,
-          status: "uploading",
-          uploadedSize: null,
-        },
-      }));
-
-      const baseUrl = String(import.meta.env.VITE_BASE_URL || "").replace(/\/$/, "");
-      const token = localStorage.getItem("accessToken") || localStorage.getItem("token");
-      const response = await fetch(`${baseUrl}/uploads/arvan/create-remote`, {
-        body: JSON.stringify({
-          sourceUrl: url,
-          entityName: String(options.entityName || form.title || suggestion?.title || "").trim(),
-          entityType: options.entityType || "game",
-          ...getImageNamingOptions(uploadKey),
-          requireEntityName: options.requireEntityName !== false,
-          resizeFit: options.resizeFit,
-          resizeHeight: options.resizeHeight,
-          resizeWidth: options.resizeWidth,
-          allowEnlargement: options.allowEnlargement,
-        }),
-        headers: {
-          "Content-Type": "application/json",
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        method: "POST",
-      });
-
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw {
-          status: response.status,
-          data: payload,
-          message: payload?.description || payload?.message || response.statusText,
-        };
-      }
-
-      const media = normalizeUploadedMedia(payload, "image");
-      if (!media) throw new Error("Remote image upload response is invalid");
-
-      setImageUploadState((prev) => ({
-        ...prev,
-        [uploadKey]: {
-          ...(prev[uploadKey] || {}),
-          error: "",
-          originalSize: media.originalSize || null,
-          progress: 100,
-          status: "done",
-          uploadedSize: media.uploadedSize || null,
-        },
-      }));
-      tempUploadedImagesRef.current.set(uploadKey, media);
-      if (previousTempMedia?.public_id && previousTempMedia.public_id !== media.public_id) {
-        await deleteTemporaryMedia(previousTempMedia);
-      }
-      return media;
-    } catch (error) {
-      const message = getUploadErrorMessage(error) || "دریافت تصویر PlayStation انجام نشد";
-      setImageUploadState((prev) => ({
-        ...prev,
-        [uploadKey]: {
-          ...(prev[uploadKey] || {}),
-          error: message,
-          progress: 0,
-          status: "error",
-        },
-      }));
-      toast.error(message, { id: `${uploadKey}-upload` });
-      if (previousTempMedia) tempUploadedImagesRef.current.set(uploadKey, previousTempMedia);
-      return null;
-    }
   };
 
   const loadGameScore = async (source) => {
@@ -2207,17 +2124,7 @@ function GameForm({ mode = "create" }) {
             translateSearchTitleSlug={translateSearchTitleSlug}
             playStationTrophiesState={playStationTrophiesState}
             xboxAchievementsState={xboxAchievementsState}
-            gameTitle={form.title}
-            playstationTitleId={form.playstationTitleId}
-            imageUploadState={imageUploadState}
-            onDeleteUploadedImage={deleteUploadedImage}
-            onImageUpload={handleImageUpload}
-            onRemoteImageUpload={uploadRemoteImage}
             scoreImportState={scoreImportState}
-            setCoverPreview={setCoverPreview}
-            setDesktopCoverPreview={setDesktopCoverPreview}
-            setGalleryPreview={setGalleryPreview}
-            setMobileCoverPreview={setMobileCoverPreview}
           />
         );
       case "media":
@@ -2227,7 +2134,6 @@ function GameForm({ mode = "create" }) {
             desktopCoverPreview={desktopCoverPreview}
             form={form}
             gameTitle={form.title}
-            playstationTitleId={form.playstationTitleId}
             mobileCoverPreview={mobileCoverPreview}
             galleryPreview={galleryPreview}
             imageUploadState={imageUploadState}
@@ -2235,7 +2141,6 @@ function GameForm({ mode = "create" }) {
             onDeleteMainImage={deleteMainImage}
             onDeleteUploadedImage={deleteUploadedImage}
             onImageUpload={handleImageUpload}
-            onRemoteImageUpload={uploadRemoteImage}
             onVideoUpload={handleVideoUpload}
             setCoverPreview={setCoverPreview}
             setDesktopCoverPreview={setDesktopCoverPreview}
@@ -2538,21 +2443,16 @@ function GameForm({ mode = "create" }) {
                         value={quickCreateForm.name_en}
                       />
                     </label>
-                    <label className="space-y-2 md:col-span-2">
-                      <span className="text-sm text-zinc-700 dark:text-zinc-300">برند</span>
-                      <select
-                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-3 text-sm text-zinc-950 outline-none transition focus:border-emerald-500 dark:border-zinc-800 dark:bg-black dark:text-white dark:focus:border-blue-500"
-                        onChange={(event) => setQuickCreateValue("brand", event.target.value)}
+                    <div className="md:col-span-2">
+                      <SingleSelectDropdown
+                        searchable
+                        label="برند"
+                        name="brand"
+                        options={[{ value: "", label: "انتخاب برند" }, ...brandOptions]}
                         value={quickCreateForm.brand}
-                      >
-                        <option value="">انتخاب برند</option>
-                        {brandOptions.map((brand) => (
-                          <option key={brand.value} value={brand.value}>
-                            {brand.label}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
+                        onChange={(event) => setQuickCreateValue("brand", event.target.value)}
+                      />
+                    </div>
                     <label className="space-y-2 md:col-span-2">
                       <span className="text-sm text-zinc-700 dark:text-zinc-300">SVG آیکون</span>
                       <textarea
@@ -2641,37 +2541,30 @@ function GameForm({ mode = "create" }) {
                 ) : null}
 
                 {quickCreate.type === "category" ? (
-                  <label className="space-y-2">
-                    <span className="text-sm text-zinc-700 dark:text-zinc-300">والد</span>
-                    <select
-                      className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-3 text-sm text-zinc-950 outline-none transition focus:border-emerald-500 dark:border-zinc-800 dark:bg-black dark:text-white dark:focus:border-blue-500"
-                      onChange={(event) => setQuickCreateValue("parent", event.target.value)}
+                  <div>
+                    <SingleSelectDropdown
+                      searchable
+                      label="والد"
+                      name="parent"
+                      options={[{ value: "", label: "بدون والد" }, ...categoryOptions]}
                       value={quickCreateForm.parent}
-                    >
-                      <option value="">بدون والد</option>
-                      {categoryOptions.map((category) => (
-                        <option key={category.value} value={category.value}>
-                          {category.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                      onChange={(event) => setQuickCreateValue("parent", event.target.value)}
+                    />
+                  </div>
                 ) : null}
 
                 {quickCreate.type === "company" ? (
                   <>
-                    <label className="space-y-2">
-                      <span className="text-sm text-zinc-700 dark:text-zinc-300">نوع شرکت</span>
-                      <select
-                        className="w-full rounded-xl border border-zinc-200 bg-white px-3 py-3 text-sm text-zinc-950 outline-none transition focus:border-emerald-500 dark:border-zinc-800 dark:bg-black dark:text-white dark:focus:border-blue-500"
-                        onChange={(event) => setQuickCreateValue("type", event.target.value)}
+                    <div>
+                      <SingleSelectDropdown
+                        searchable
+                        label="نوع شرکت"
+                        name="type"
+                        options={[{ value: "developer_publisher", label: "سازنده و ناشر" }, { value: "developer", label: "سازنده" }, { value: "publisher", label: "ناشر" }]}
                         value={quickCreateForm.type}
-                      >
-                        <option value="developer_publisher">سازنده و ناشر</option>
-                        <option value="developer">سازنده</option>
-                        <option value="publisher">ناشر</option>
-                      </select>
-                    </label>
+                        onChange={(event) => setQuickCreateValue("type", event.target.value)}
+                      />
+                    </div>
                     <label className="space-y-2">
                       <span className="text-sm text-zinc-700 dark:text-zinc-300">کشور</span>
                       <input

@@ -32,7 +32,14 @@ function SvgIcon({ icon, label }) {
   );
 }
 
+function normalizeSearch(text) {
+  return String(text ?? "").toLowerCase().replace(/[يى]/g, "ی").replace(/ك/g, "ک")
+    .replace(/[\s\u200c\u064b-\u065f]/g, "");
+}
+
 function DropdownShell({
+  options = [],
+  searchable = false,
   buttonContent,
   children,
   controlClassName = "",
@@ -42,6 +49,11 @@ function DropdownShell({
   placeholder,
 }) {
   const [isOpen, setIsOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const term = searchable ? normalizeSearch(query) : "";
+  const visibleOptions = term
+    ? options.filter((option) => normalizeSearch(optionLabel(option)).includes(term))
+    : options;
   const wrapperRef = useRef(null);
   const resolvedPlaceholder = !placeholder || /[ØÙÚÛ]/.test(placeholder) ? "انتخاب کنید" : placeholder;
 
@@ -63,7 +75,10 @@ function DropdownShell({
         aria-expanded={isOpen}
         className={`relative h-10 w-full rounded-full border border-gray-300 bg-white py-2 pl-3 pr-14 text-right text-sm text-zinc-900 outline-none transition focus:border-green-400 focus:ring-0 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-600 dark:bg-[#0a2d4d] dark:text-gray-100 dark:focus:border-blue-500 ${controlClassName}`.trim()}
         disabled={disabled}
-        onClick={() => setIsOpen((prev) => !prev)}
+        onClick={() => {
+          setQuery("");
+          setIsOpen((prev) => !prev);
+        }}
         type="button"
       >
         <span className={`pointer-events-none absolute right-0 top-0 flex h-full w-12 items-center justify-center rounded-r-primary rounded-l-none border border-l border-gray-300 bg-gray-200 text-gray-700 shadow-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100 ${iconClassName}`.trim()}>
@@ -74,7 +89,28 @@ function DropdownShell({
 
       {isOpen ? (
         <div className="absolute right-0 z-30 mt-2 max-h-72 w-full overflow-y-auto rounded-xl border border-gray-200 bg-white p-1 shadow-2xl shadow-black/15 dark:border-gray-600 dark:bg-zinc-950 dark:shadow-black/40">
-          {children({ close: () => setIsOpen(false) })}
+          {searchable && (
+          <div className="sticky top-0 z-10 bg-white p-1 dark:bg-zinc-950">
+            <input
+              autoFocus
+              aria-label={label ? "جستجو در " + label : "جستجو در گزینه‌ها"}
+              className="w-full rounded-lg border border-zinc-300 bg-transparent px-3 py-2 text-sm text-zinc-900 outline-none focus:border-emerald-500 dark:border-zinc-700 dark:text-white"
+              placeholder="جستجو..."
+              type="search"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.preventDefault();
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  setIsOpen(false);
+                  wrapperRef.current?.querySelector("button")?.focus();
+                }
+              }}
+            />
+          </div>
+        )}
+        {children({ close: () => setIsOpen(false), visibleOptions })}
         </div>
       ) : null}
     </div>
@@ -89,6 +125,7 @@ export function SingleSelectDropdown({
   name,
   onChange,
   options = [],
+  searchable = false,
   placeholder = "انتخاب کنید",
   value,
 }) {
@@ -99,6 +136,8 @@ export function SingleSelectDropdown({
 
   return (
     <DropdownShell
+      options={options}
+      searchable={searchable}
       disabled={disabled}
       controlClassName={controlClassName}
       label={label}
@@ -106,9 +145,9 @@ export function SingleSelectDropdown({
       placeholder={placeholder}
       buttonContent={selectedOption ? optionLabel(selectedOption) : null}
     >
-      {({ close }) =>
-        options.length ? (
-          options.map((option) => {
+      {({ close, visibleOptions }) =>
+        visibleOptions.length ? (
+          visibleOptions.map((option) => {
             const currentValue = optionValue(option);
             const isSelected = currentValue === value;
 
@@ -144,6 +183,7 @@ export function MultiSelectDropdown({
   label,
   onChange,
   options = [],
+  searchable = false,
   placeholder = "انتخاب کنید",
   value = [],
 }) {
@@ -161,6 +201,8 @@ export function MultiSelectDropdown({
 
   return (
     <DropdownShell
+      options={options}
+      searchable={searchable}
       disabled={disabled}
       controlClassName={controlClassName}
       label={label}
@@ -175,9 +217,9 @@ export function MultiSelectDropdown({
         ) : null
       }
     >
-      {() =>
-        options.length ? (
-          options.map((option) => {
+      {({ visibleOptions }) =>
+        visibleOptions.length ? (
+          visibleOptions.map((option) => {
             const currentValue = optionValue(option);
             const isSelected = value.includes(currentValue);
 

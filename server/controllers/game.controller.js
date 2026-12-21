@@ -64,14 +64,6 @@ exports.suggestGames = async (req, res, next) => {
   }
 };
 
-exports.suggestPlayStationGallery = async (req, res, next) => {
-  try {
-    await gameService.suggestPlayStationGallery(req, res);
-  } catch (error) {
-    next(error);
-  }
-};
-
 exports.getGames = async (req, res, next) => {
   try {
     await gameService.getGames(req, res);

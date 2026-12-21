@@ -415,17 +415,6 @@ function getDownloadPartsTotalSize(parts) {
   return total || null;
 }
 
-function makeMediaFromUrl(url, alt = "") {
-  const imageUrl = String(url || "").trim();
-  if (!imageUrl) return "";
-
-  return {
-    alt: String(alt || "").trim(),
-    type: "image",
-    url: imageUrl,
-  };
-}
-
 function normalizePsxHubDlcs(games) {
   const seen = new Set();
   return (Array.isArray(games) ? games : [])
@@ -453,7 +442,6 @@ function normalizePsxHubDlcs(games) {
 
       return {
         externalId: dlc?.id ?? null,
-        image: makeMediaFromUrl(dlc?.image, title),
         parts,
         platformKey: String(dlc?.parentConsole || "").trim().toUpperCase(),
         region: String(dlc?.parentRegion || "").trim(),
@@ -558,7 +546,6 @@ function normalizePsxHubGroup(data, safeTitle, sourceUrl, index = 0) {
 
       return {
         externalId: item?.id ?? null,
-        image: String(item?.image || data?.image || "").trim(),
         platformKey: consoleTitle.toUpperCase(),
         platformTitle: consoleTitle,
         region: String(item?.region || item?.piecesRegion || "").trim(),
@@ -589,7 +576,6 @@ function normalizePsxHubGroup(data, safeTitle, sourceUrl, index = 0) {
   return {
     externalId: data?.id ?? data?.gameId ?? null,
     fixedTitle: String(data?.fixedTitle || data?.title || safeTitle).trim(),
-    image: String(data?.image || "").trim(),
     index,
     sourceUrl,
     title: String(data?.title || safeTitle).trim(),
@@ -1018,7 +1004,6 @@ async function suggestPlayStationGames(query, titleId = "") {
     return [
       {
         externalId: directProduct.id || normalizePlayStationTitleId(titleId),
-        image: directProduct.images?.[0]?.url || directProduct.image || "",
         platform: getPlayStationPlatformLabel(directProduct),
         source: "playstation",
         title: directProduct.name || directProduct.title_name || query || normalizePlayStationTitleId(titleId),
@@ -1040,7 +1025,6 @@ async function suggestPlayStationGames(query, titleId = "") {
   return items
     .map((item) => ({
       externalId: item.id || "",
-      image: item.images?.[0]?.url || item.image || "",
       platform: "PlayStation",
       source: "playstation",
       title: item.name || item.title_name || "",
@@ -1065,90 +1049,6 @@ function getPlayStationPlatformLabel(item) {
 
   const ordered = ["PS5", "PS4", "PS3"].filter((platform) => values.some((value) => value.includes(platform)));
   return ordered.length ? ordered.join(" / ") : "PlayStation";
-}
-
-function collectPlayStationGalleryImages(item) {
-  const rawImages = [
-    ...(Array.isArray(item?.mediaList?.screenshots) ? item.mediaList.screenshots : []),
-    ...(Array.isArray(item?.images) ? item.images : []),
-    ...(item?.image ? [{ type: "PRODUCT_IMAGE", url: item.image }] : []),
-    ...(Array.isArray(item?.mediaList?.previews)
-      ? item.mediaList.previews.flatMap((preview) =>
-          Array.isArray(preview?.shots) ? preview.shots.map((url) => ({ type: "PREVIEW_SHOT", url })) : []
-        )
-      : []),
-  ];
-
-  return rawImages
-    .map((image) => ({
-      imageType: String(image?.type || image?.typeId || ""),
-      url: typeof image === "string" ? image : String(image?.url || "").trim(),
-    }))
-    .filter((image) => image.url && !/\.(mp4|m3u8)(\?|$)/i.test(image.url));
-}
-
-async function suggestPlayStationGalleryImages(query, titleId = "") {
-  const normalizedTitleId = normalizePlayStationTitleId(titleId);
-  const directProduct = await fetchPlayStationProductById(resolveKnownPlayStationProductId(query, titleId) || titleId);
-  const searchText = normalizeStoreTitle(query) || query;
-  let data = null;
-
-  if (searchText) {
-    ({ data } = await searchPlayStationStoreCandidates(
-      normalizedTitleId ? `${normalizedTitleId} ${searchText}` : "",
-      searchText,
-      titleId
-    ));
-  }
-
-  const normalizedQuery = normalizeStoreTitle(query);
-  const items = [
-    ...(directProduct ? [directProduct] : []),
-    ...(Array.isArray(data?.links) ? data.links : []),
-  ]
-    .filter((item) => item?.id && (item === directProduct || item?.container_type === "product"))
-    .sort((a, b) => {
-      const aTitle = normalizeStoreTitle(a?.title_name || a?.name || "");
-      const bTitle = normalizeStoreTitle(b?.title_name || b?.name || "");
-      return Number(!aTitle.includes(normalizedQuery)) - Number(!bTitle.includes(normalizedQuery));
-    })
-    .slice(0, 4);
-
-  const details = await Promise.allSettled(
-    items.map(async (item) => {
-      const detail = (await fetchPlayStationContainer(item.id)) || item;
-      return { item, detail };
-    })
-  );
-
-  const seen = new Set();
-  const suggestions = [];
-
-  details.forEach((result) => {
-    if (result.status !== "fulfilled") return;
-    const source = result.value.detail || result.value.item;
-    const fallback = result.value.item || {};
-    const title = source.title_name || source.name || fallback.title_name || fallback.name || query;
-    const platform = getPlayStationPlatformLabel(source);
-    const images = [
-      ...collectPlayStationGalleryImages(source),
-      ...collectPlayStationGalleryImages(fallback),
-    ];
-    images.forEach((image, index) => {
-      if (seen.has(image.url)) return;
-      seen.add(image.url);
-      suggestions.push({
-        externalId: `${source.id || fallback.id || "playstation"}-${index}`,
-        imageType: image.imageType,
-        platform,
-        source: "playstation",
-        title,
-        url: image.url,
-      });
-    });
-  });
-
-  return suggestions.slice(0, 24);
 }
 
 async function fetchXboxIntro(title) {
@@ -1220,7 +1120,6 @@ async function suggestXboxGames(query) {
   return products
     .map((item) => ({
       externalId: item.ProductId || "",
-      image: item.ImageUrl || "",
       platform: "Xbox",
       source: "xbox",
       title: item.Title || "",
@@ -1436,7 +1335,6 @@ async function xboxLiveGet(url, config = {}) {
 }
 
 function normalizeXboxAchievement(item) {
-  const mediaAsset = (item?.mediaAssets || []).find((asset) => /icon/i.test(asset?.type || "")) || item?.mediaAssets?.[0] || {};
   const gamerscore = (item?.rewards || []).find((reward) => /gamerscore/i.test(reward?.type || ""))?.value;
   const name = item?.name || item?.localizedProperties?.name || "";
   const description = item?.description || item?.unlockedDescription || item?.lockedDescription || "";
@@ -1445,7 +1343,6 @@ function normalizeXboxAchievement(item) {
     id: item?.id || item?.serviceConfigId || name,
     description,
     gamerscore: gamerscore ?? null,
-    icon: mediaAsset?.url || "",
     isSecret: Boolean(item?.isSecret),
     name,
     progressState: item?.progressState || "",
@@ -1561,7 +1458,6 @@ function normalizePlayStationTrophy(item) {
   return {
     id: item?.trophyId ?? item?.trophyName ?? "",
     description: item?.trophyDetail || "",
-    icon: item?.trophyIconUrl || "",
     isSecret: Boolean(item?.trophyHidden),
     name: item?.trophyName || "",
     rarity: item?.trophyRare ?? null,
@@ -1831,7 +1727,6 @@ async function suggestSteamGames(query) {
   return items
     .map((item) => ({
       externalId: item.id ? String(item.id) : "",
-      image: item.tiny_image || "",
       platform: "Steam",
       source: "steam",
       title: item.name || "",
@@ -2966,29 +2861,6 @@ exports.suggestGames = async (req, res) => {
     data,
     description: data.length ? "پیشنهادهای عنوان بازی دریافت شد" : "پیشنهادی برای این عنوان پیدا نشد",
     message: "Game Suggestions",
-  });
-};
-
-exports.suggestPlayStationGallery = async (req, res) => {
-  const query = String(req.query.q || req.query.search || "").trim();
-  const titleId = normalizePlayStationTitleId(req.query.titleId || req.query.playstationTitleId);
-
-  if (query.length < 2 && titleId.length < 2) {
-    return res.status(200).json({
-      acknowledgement: true,
-      data: [],
-      description: "At least two characters are required for gallery suggestions",
-      message: "PlayStation Gallery Suggestions",
-    });
-  }
-
-  const data = await suggestPlayStationGalleryImages(query, titleId);
-
-  return res.status(200).json({
-    acknowledgement: true,
-    data,
-    description: data.length ? "PlayStation gallery suggestions fetched" : "No PlayStation gallery images found",
-    message: "PlayStation Gallery Suggestions",
   });
 };
 

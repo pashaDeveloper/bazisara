@@ -32,7 +32,6 @@ router.post("/import-psxhub-downloads", ...gameAccess, gameController.importPsxH
 router.post("/xbox-achievements", ...gameAccess, gameController.fetchXboxAchievements);
 router.post("/playstation-trophies", ...gameAccess, gameController.fetchPlayStationTrophies);
 router.get("/suggestions", ...gameAccess, gameController.suggestGames);
-router.get("/playstation-gallery", ...gameAccess, gameController.suggestPlayStationGallery);
 router.get("/:id", optionalVerifyAdmin, gameController.getGame);
 
 registerStoragePost(

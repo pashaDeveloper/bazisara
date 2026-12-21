@@ -16,12 +16,11 @@ import { DatePickerField, TextField, TextareaField } from "./GameFormFields";
 import { dlcTypeOptions } from "../gameOptions";
 import { makeGameSlug } from "../gameFormUtils";
 import { buildSelectableSeoTags, makeSeoTagSlug } from "../gameSeoTags";
-import { useSuggestGamesQuery, useSuggestPlayStationGalleryQuery } from "@/services/gameApi";
+import { useSuggestGamesQuery } from "@/services/gameApi";
 
 const borderlessControlClass = "";
 const borderlessIconClass = "";
 const borderlessSwitchClass = "border-0 shadow-none";
-const playStationGalleryDragType = "application/x-playstation-gallery-image";
 
 function formatSizeMb(value) {
   const size = Number(value);
@@ -310,11 +309,6 @@ function GameTitleSuggestField({ form, onChange, setForm }) {
                   onClick={() => selectSuggestion(item)}
                   type="button"
                 >
-                  {item.image ? (
-                    <img alt="" className="h-10 w-10 rounded-lg object-cover" src={item.image} />
-                  ) : (
-                    <span className="h-10 w-10 rounded-lg bg-zinc-100 dark:bg-white/10" />
-                  )}
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-bold text-zinc-800 dark:text-zinc-100" dir="ltr">{item.title}</span>
                     <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">{item.platform || item.source}</span>
@@ -325,194 +319,6 @@ function GameTitleSuggestField({ form, onChange, setForm }) {
           ) : (
             <div className="px-4 py-3 text-xs text-zinc-500 dark:text-zinc-300">پیشنهادی پیدا نشد</div>
           )}
-        </div>
-      ) : null}
-    </div>
-  );
-}
-
-function PlayStationGallerySuggestions({ gameTitle, onAdd, onAssign, onClear, playstationTitleId, selectedSuggestion }) {
-  const [debouncedTitle, setDebouncedTitle] = React.useState("");
-  const [debouncedTitleId, setDebouncedTitleId] = React.useState("");
-  const [currentPage, setCurrentPage] = React.useState(1);
-  const [selectedImage, setSelectedImage] = React.useState(null);
-  const title = String(gameTitle || "").trim();
-  const titleId = String(playstationTitleId || "").trim();
-  const isNumericTitleIdOnly = /^\d{3,}$/.test(titleId) && title.length < 2;
-  const pageSize = 12;
-  const selectedUrl = String(selectedSuggestion?.url || "");
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedTitle(title), 350);
-    return () => window.clearTimeout(timer);
-  }, [title]);
-
-  React.useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedTitleId(titleId), 350);
-    return () => window.clearTimeout(timer);
-  }, [titleId]);
-
-  React.useEffect(() => {
-    setCurrentPage(1);
-  }, [debouncedTitle, debouncedTitleId]);
-
-  const { data, isFetching } = useSuggestPlayStationGalleryQuery(
-    { q: debouncedTitle, titleId: debouncedTitleId },
-    { skip: isNumericTitleIdOnly || (debouncedTitle.length < 2 && debouncedTitleId.length < 2) }
-  );
-  const suggestions = Array.isArray(data?.data) ? data.data : [];
-  const pageCount = Math.max(1, Math.ceil(suggestions.length / pageSize));
-  const visibleSuggestions = suggestions.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-
-  React.useEffect(() => {
-    setCurrentPage((page) => Math.min(page, pageCount));
-  }, [pageCount]);
-
-  const startDrag = (event, item) => {
-    event.dataTransfer.effectAllowed = "copy";
-    event.dataTransfer.setData(playStationGalleryDragType, JSON.stringify(item));
-  };
-
-  if (isNumericTitleIdOnly) {
-    return (
-      <div className="rounded-xl border border-dashed border-zinc-200 px-4 py-5 text-center text-xs text-zinc-500 dark:border-zinc-800">
-        برای کد ناشر مثل 1004، عنوان بازی را هم وارد کنید.
-      </div>
-    );
-  }
-
-  if (debouncedTitle.length < 2 && debouncedTitleId.length < 2) {
-    return (
-      <div className="rounded-xl border border-dashed border-zinc-200 px-4 py-5 text-center text-xs text-zinc-500 dark:border-zinc-800">
-        برای پیشنهاد عکس PlayStation، عنوان بازی یا کدی مثل CUSA/PPSA/NPUB را وارد کنید.
-      </div>
-    );
-  }
-
-  return (
-    <div className="rounded-xl border border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-800 dark:bg-zinc-950">
-      <div className="mb-3 flex items-center justify-between gap-3">
-        <div>
-          <span className="block text-sm font-bold text-zinc-800 dark:text-zinc-100">پیشنهاد تصاویر PlayStation</span>
-          <span className="mt-0.5 block text-xs text-zinc-500 dark:text-zinc-400">PS3 / PS4 / PS5 - انتخاب هر مقصد با اندازه همان بخش آپلود می‌شود</span>
-        </div>
-        {isFetching ? <span className="text-xs text-zinc-500 dark:text-zinc-400">در حال دریافت...</span> : null}
-      </div>
-      {suggestions.length ? (
-        <>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-            {visibleSuggestions.map((item) => {
-              const isSelected = selectedUrl && selectedUrl === String(item.url || "");
-
-              return (
-              <div
-                className={`group relative overflow-visible rounded-xl border border-zinc-200 bg-white shadow-sm transition hover:border-green-400 dark:border-zinc-800 dark:bg-black ${
-                  isSelected ? "z-50 border-green-400 ring-2 ring-green-500/20" : "z-0"
-                }`}
-                draggable
-                key={`${item.externalId || item.url}`}
-                onDragStart={(event) => startDrag(event, item)}
-                title="برای افزودن داخل گالری درگ کنید"
-              >
-                <div className="relative aspect-video overflow-hidden bg-zinc-100 dark:bg-zinc-900">
-                  <img alt={item.title || "PlayStation"} className="h-full w-full object-cover" src={item.url} />
-                  <button
-                    aria-label="نمایش بزرگ تصویر"
-                    className="absolute inset-0 z-10 cursor-zoom-in bg-transparent"
-                    onClick={() => setSelectedImage(item)}
-                    title="نمایش بزرگ"
-                    type="button"
-                  />
-                  <ImageSizeBadge src={item.url} />
-                  <span className="pointer-events-none absolute right-2 top-2 z-20 rounded-md bg-white/95 px-2 py-1 text-[10px] font-bold text-zinc-950 shadow-md ring-1 ring-black/10">
-                    {item.platform || "PlayStation"}
-                  </span>
-                </div>
-                <div className="space-y-2 p-2">
-                  <span className="block truncate text-xs font-bold text-zinc-700 dark:text-zinc-200" dir="ltr">{item.title}</span>
-                  <button
-                    className={`inline-flex h-8 w-full items-center justify-center gap-1 rounded-lg px-2 text-xs font-bold transition ${
-                      isSelected ? "bg-zinc-900 !text-white hover:bg-zinc-800 dark:bg-white dark:!text-zinc-950 dark:hover:bg-zinc-200" : "bg-green-600 !text-white hover:bg-green-500 [&_svg]:!text-white"
-                    }`}
-                    onClick={() => (isSelected ? onClear?.() : onAdd?.(item))}
-                    type="button"
-                  >
-                    <Plus className={`h-3.5 w-3.5 ${isSelected ? "dark:!text-zinc-950" : "!text-white"}`} />
-                    {isSelected ? "بستن" : "افزودن"}
-                  </button>
-                  {isSelected ? (
-                    <div className="absolute left-2 right-2 top-2 z-50 flex flex-col overflow-hidden rounded-lg bg-white shadow-2xl ring-1 ring-black/10" dir="rtl" style={{ backgroundColor: "#fff" }}>
-                      <button className="h-8 w-full px-3 text-right text-[11px] font-bold !text-zinc-950 transition hover:bg-zinc-100" onClick={() => onAssign?.("cover", item)} style={{ color: "#111827" }} type="button">
-                        کارت
-                      </button>
-                      <button className="h-8 w-full border-t border-zinc-200 px-3 text-right text-[11px] font-bold !text-zinc-950 transition hover:bg-zinc-100" onClick={() => onAssign?.("mobileCover", item)} style={{ color: "#111827" }} type="button">
-                        موبایل
-                      </button>
-                      <button className="h-8 w-full border-t border-zinc-200 px-3 text-right text-[11px] font-bold !text-zinc-950 transition hover:bg-zinc-100" onClick={() => onAssign?.("desktopCover", item)} style={{ color: "#111827" }} type="button">
-                        دسکتاپ
-                      </button>
-                      <button className="h-8 w-full border-t border-zinc-200 px-3 text-right text-[11px] font-bold !text-zinc-950 transition hover:bg-zinc-100" onClick={() => onAssign?.("gallery", item)} style={{ color: "#111827" }} type="button">
-                        گالری
-                      </button>
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-              );
-            })}
-          </div>
-          {pageCount > 1 ? (
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-zinc-200 bg-white px-3 py-2 dark:border-zinc-800 dark:bg-black">
-              <span className="text-xs font-bold text-zinc-600 dark:text-zinc-300">
-                صفحه {currentPage} از {pageCount} - {suggestions.length} تصویر
-              </span>
-              <div className="flex items-center gap-2">
-                <button
-                  className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-bold text-zinc-700 transition hover:border-green-500 hover:text-green-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:text-zinc-200"
-                  disabled={currentPage <= 1}
-                  onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
-                  type="button"
-                >
-                  قبلی
-                </button>
-                <button
-                  className="rounded-lg border border-zinc-200 px-3 py-2 text-xs font-bold text-zinc-700 transition hover:border-green-500 hover:text-green-600 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-800 dark:text-zinc-200"
-                  disabled={currentPage >= pageCount}
-                  onClick={() => setCurrentPage((page) => Math.min(pageCount, page + 1))}
-                  type="button"
-                >
-                  بعدی
-                </button>
-              </div>
-            </div>
-          ) : null}
-        </>
-      ) : isFetching ? null : (
-        <div className="rounded-lg border border-dashed border-zinc-200 px-4 py-5 text-center text-xs text-zinc-500 dark:border-zinc-800">
-          تصویری از PlayStation برای این عنوان پیدا نشد.
-        </div>
-      )}
-      {selectedImage ? (
-        <div
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
-          onClick={() => setSelectedImage(null)}
-          role="dialog"
-          aria-modal="true"
-        >
-          <div
-            className="relative h-[62vh] w-[92vw] overflow-hidden rounded-2xl border border-white/10 bg-black shadow-2xl lg:w-[33vw]"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <button
-              aria-label="بستن تصویر"
-              className="absolute left-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/95 text-lg font-bold text-zinc-950 shadow-lg transition hover:bg-white"
-              onClick={() => setSelectedImage(null)}
-              type="button"
-            >
-              ×
-            </button>
-            <img alt={selectedImage.title || "PlayStation"} className="h-full w-full object-contain" src={selectedImage.url} />
-          </div>
         </div>
       ) : null}
     </div>
@@ -949,11 +755,7 @@ function PlatformTrophiesPreview({ onFetch, platform = "xbox", state }) {
           {visibleAchievements.map((item) => (
             <div key={item.id || item.name} className="grid grid-cols-[42px_minmax(0,1fr)_auto] items-center gap-2 rounded-lg border border-zinc-100 bg-zinc-50 p-2 dark:border-zinc-800 dark:bg-zinc-950">
               <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-lg bg-white dark:bg-zinc-900">
-                {item.icon ? (
-                  <img alt="" className="h-full w-full object-cover" src={item.icon} />
-                ) : (
-                  <Icon className={`h-5 w-5 ${fallbackIconClassName}`} />
-                )}
+                <Icon className={`h-5 w-5 ${fallbackIconClassName}`} />
               </div>
               <div className="min-w-0">
                 <div className="truncate text-xs font-bold text-zinc-800 dark:text-zinc-100" dir="ltr">{item.name || (isPlayStation ? "Trophy" : "Achievement")}</div>
@@ -1059,7 +861,7 @@ function ObjectRowsEditor({ columns, items = [], onChange, onCreatePlatform, tit
         {rows.map((item, index) => (
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_40px]" key={`${title}-${index}`}>
             <QuickCreateField label="پلتفرم" onCreate={() => onCreatePlatform?.({ field: "platformSizes", index })}>
-              <SingleSelectDropdown
+              <SingleSelectDropdown searchable
                 label={columns[0].label}
                 name={`${title}-platform-${index}`}
                 onChange={(event) => updateItem(index, { platform: event.target.value })}
@@ -1137,7 +939,7 @@ function PlatformReleaseRowsEditor({ items, onChange, platformOptions }) {
         </button>
       </div>
       {adding && available.length > 0 && (
-        <SingleSelectDropdown label="پلتفرم مادر" name="newReleasePlatform"
+        <SingleSelectDropdown searchable label="پلتفرم مادر" name="newReleasePlatform"
           options={available} value="" onChange={addPlatform} />
       )}
       {items.map((item) => (
@@ -1608,7 +1410,7 @@ function DlcRowsEditor({ imageUploadState = {}, items = [], onChange, onDeleteUp
                   placeholder="مثلا Midnight Expansion"
                   value={item.title}
                 />
-                <SingleSelectDropdown
+                <SingleSelectDropdown searchable
                   label="نوع DLC"
                   name={`${title}-type-${index}`}
                   onChange={(event) => updateItem(index, { type: event.target.value })}
@@ -1879,14 +1681,14 @@ function EditionRowsEditor({ imageUploadState = {}, items = [], onChange, onDele
               </button>
             </div>
             <div className="grid gap-3 md:grid-cols-2">
-              <SingleSelectDropdown
+              <SingleSelectDropdown searchable
                 label="پلتفرم"
                 name="edition-item-platform"
                 onChange={(event) => updateDraftPlatform(event.target.value)}
                 options={platformOptions}
                 value={itemDraft.platform}
               />
-              <SingleSelectDropdown
+              <SingleSelectDropdown searchable
                 label="نوع ظرفیت"
                 name="edition-item-capacity"
                 onChange={(event) => setItemDraft((prev) => ({ ...prev, capacityType: event.target.value }))}
@@ -1960,7 +1762,7 @@ function LinkRowsEditor({ label, items = [], onChange }) {
       <div className="space-y-3">
         {rows.map((item, index) => (
           <div className="grid gap-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_40px]" key={`${label}-${index}`}>
-            <SingleSelectDropdown
+            <SingleSelectDropdown searchable
               label="منبع"
               name={`${label}-title-${index}`}
               onChange={(event) => updateItem(index, { title: event.target.value })}
@@ -2106,23 +1908,15 @@ function LegacySearchTitleRowsEditor({ items = [], onChange, translateSearchTitl
 
 export function BasicStep({
   form,
-  gameTitle,
-  imageUploadState = {},
   onFetchPlayStationTrophies,
   onFetchScore,
   onFetchXboxAchievements,
   onChange,
-  onRemoteImageUpload,
   scoreImportState,
   setArrayField,
-  setCoverPreview,
-  setDesktopCoverPreview,
   setForm,
-  setGalleryPreview,
-  setMobileCoverPreview,
   translateGameIntro,
   translateSearchTitleSlug,
-  playstationTitleId,
   playStationTrophiesState,
   xboxAchievementsState,
 }) {
@@ -2134,107 +1928,6 @@ export function BasicStep({
     message: "",
     status: "idle",
   });
-  const [pendingSuggestion, setPendingSuggestion] = React.useState(null);
-
-  const syncGallery = (updater) => {
-    setGalleryPreview?.((prev) => {
-      const next = typeof updater === "function" ? updater(prev) : updater;
-      setForm((form) => ({ ...form, gallery: next }));
-      return next;
-    });
-  };
-
-  const uploadPlayStationSuggestion = async (uploadKey, suggestion, options) => {
-    const media = await onRemoteImageUpload?.(uploadKey, suggestion, {
-      allowEnlargement: true,
-      resizeFit: "cover",
-      ...options,
-    });
-    return media ? withMediaAlt(media, suggestion?.title || "") : null;
-  };
-
-  const appendPlayStationImage = async (suggestion) => {
-    const url = String(suggestion?.url || "").trim();
-    if (!url) return;
-
-    const id = `gallery-playstation-${Date.now()}-${makeGameSlug(suggestion?.title || "image")}`;
-    syncGallery((prev) => {
-      if (prev.some((item) => String(item?.sourceUrl || item?.url || item?.media?.url || "") === url)) return prev;
-
-      return [
-        ...prev,
-        {
-          id,
-          kind: "new",
-          platform: suggestion?.platform || "PlayStation",
-          source: "playstation-uploading",
-          sourceUrl: url,
-          title: suggestion?.title || "",
-          type: "image",
-          url,
-        },
-      ];
-    });
-
-    const media = await uploadPlayStationSuggestion(id, suggestion, {
-      resizeHeight: 1080,
-      resizeWidth: 1920,
-    });
-
-    if (!media) {
-      syncGallery((prev) => prev.map((item) => (item.id === id ? { ...item, kind: "error", source: "playstation-error" } : item)));
-      return;
-    }
-
-    syncGallery((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              ...media,
-              kind: "uploaded",
-              media,
-              source: "playstation-uploaded",
-              url: media.url,
-            }
-          : item
-      )
-    );
-  };
-
-  const assignPlayStationImage = async (destination, suggestion = pendingSuggestion) => {
-    if (!suggestion?.url) return;
-
-    if (destination === "gallery") {
-      await appendPlayStationImage(suggestion);
-      setPendingSuggestion(null);
-      return;
-    }
-
-    const uploadOptions =
-      destination === "cover"
-        ? { resizeHeight: 768, resizeWidth: 768 }
-        : destination === "mobileCover"
-          ? { resizeHeight: 810, resizeWidth: 1080 }
-          : { resizeHeight: 1080, resizeWidth: 1920 };
-
-    const media = await uploadPlayStationSuggestion(destination, suggestion, uploadOptions);
-    if (!media) return;
-
-    if (destination === "cover") {
-      setForm((prev) => ({ ...prev, cover: withMediaAlt(media, prev.cover?.alt || suggestion?.title || "") }));
-      setCoverPreview?.(media.url);
-    } else if (destination === "mobileCover") {
-      setForm((prev) => ({ ...prev, mobileCover: withMediaAlt(media, prev.mobileCover?.alt || suggestion?.title || "") }));
-      setMobileCoverPreview?.(media.url);
-    } else if (destination === "desktopCover") {
-      setForm((prev) => ({ ...prev, desktopCover: withMediaAlt(media, prev.desktopCover?.alt || suggestion?.title || "") }));
-      setDesktopCoverPreview?.(media.url);
-    }
-
-    setPendingSuggestion(null);
-  };
-
   const handleIntroImport = async (source, target = "summary") => {
     const title = form.title.trim();
     const setStatus = target === "description" ? setDescriptionImportState : setIntroTranslateState;
@@ -2395,11 +2088,6 @@ export function BasicStep({
       <div className="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-black">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="text-sm text-zinc-700 dark:text-zinc-300">ابزارهای API</span>
-          <div className="flex flex-wrap items-center gap-2">
-            {Object.entries(imageUploadState).some(([key, item]) => ["cover", "mobileCover", "desktopCover"].includes(key) && item?.status === "uploading") ? (
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">در حال آپلود تصویر انتخابی...</span>
-            ) : null}
-          </div>
         </div>
         <div className="grid gap-4 md:grid-cols-4">
           <ScoreInput label="امتیاز متاکریتیک" name="metacriticScore" onChange={onChange} value={form.metacriticScore} />
@@ -2440,14 +2128,6 @@ export function BasicStep({
             value={form.xboxScore}
           />
         </div>
-        <PlayStationGallerySuggestions
-          gameTitle={gameTitle || form.title}
-          playstationTitleId={playstationTitleId || form.playstationTitleId}
-          onAdd={setPendingSuggestion}
-          onAssign={assignPlayStationImage}
-          onClear={() => setPendingSuggestion(null)}
-          selectedSuggestion={pendingSuggestion}
-        />
       </div>
     </div>
   );
@@ -2465,7 +2145,6 @@ export function GameMediaStep({
   onDeleteUploadedImage,
   onEditDesktopCoverPosition,
   onImageUpload,
-  onRemoteImageUpload,
   onVideoUpload,
   setCoverPreview,
   setDesktopCoverCropFile,
@@ -2473,7 +2152,6 @@ export function GameMediaStep({
   setForm,
   setGalleryPreview,
   mobileCoverPreview,
-  playstationTitleId,
   setMobileCoverPreview,
   setTrailerThumbnailPreview,
   trailerThumbnailPreview,
@@ -2571,21 +2249,13 @@ export function GameMediaStep({
         </div>
       </div>
       <MediaStep
-        coverPreview={coverPreview}
-        desktopCoverPreview={desktopCoverPreview}
         galleryPreview={galleryPreview}
         gameTitle={gameTitle}
-        playstationTitleId={playstationTitleId}
         imageUploadState={imageUploadState}
         onDeleteUploadedImage={onDeleteUploadedImage}
         onImageUpload={onImageUpload}
-        onRemoteImageUpload={onRemoteImageUpload}
-        setCoverPreview={setCoverPreview}
-        setDesktopCoverPreview={setDesktopCoverPreview}
         setForm={setForm}
         setGalleryPreview={setGalleryPreview}
-        mobileCoverPreview={mobileCoverPreview}
-        setMobileCoverPreview={setMobileCoverPreview}
       />
       <VideosStep
         isTrailerVideoUploading={isTrailerVideoUploading}
@@ -2625,7 +2295,7 @@ export function RelationsStep({
     <div className="grid gap-4 md:grid-cols-2">
       <div>
         <div className="relative">
-          <MultiSelectDropdown controlClassName="pl-24" iconClassName={borderlessIconClass} label="ژانر" onChange={(value) => setArrayField("genres", value)} options={genreOptions} value={form.genres} />
+          <MultiSelectDropdown searchable controlClassName="pl-24" iconClassName={borderlessIconClass} label="ژانر" onChange={(value) => setArrayField("genres", value)} options={genreOptions} value={form.genres} />
           <button
             aria-label="افزودن ژانر"
             className="absolute bottom-0 left-10 flex h-10 w-10 items-center justify-center border-0 border-r border-gray-300 bg-gray-200 text-gray-700 shadow-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
@@ -2651,22 +2321,22 @@ export function RelationsStep({
         </div>
       </div>
       <QuickCreateField label="دسته‌بندی" onCreate={() => onQuickCreate?.("category", { field: "category" })}>
-        <SingleSelectDropdown controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="دسته‌بندی" name="category" onChange={onChange} options={categoryOptions} value={form.category} />
+        <SingleSelectDropdown searchable controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="دسته‌بندی" name="category" onChange={onChange} options={categoryOptions} value={form.category} />
       </QuickCreateField>
       <QuickCreateField label="کالکشن بازی" onCreate={() => onQuickCreate?.("gameCollection", { field: "collections" })}>
-        <MultiSelectDropdown controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="کالکشن‌های نمایش" onChange={(value) => setArrayField("collections", value)} options={collectionOptions} value={form.collections} />
+        <MultiSelectDropdown searchable controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="کالکشن‌های نمایش" onChange={(value) => setArrayField("collections", value)} options={collectionOptions} value={form.collections} />
       </QuickCreateField>
       <QuickCreateField label="کلمات کلیدی بازی" onCreate={() => onQuickCreate?.("gameKeyword", { field: "gameKeywords" })}>
-        <MultiSelectDropdown controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="کلمات کلیدی بازی" onChange={(value) => setArrayField("gameKeywords", value)} options={gameKeywordOptions} value={form.gameKeywords} />
+        <MultiSelectDropdown searchable controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="کلمات کلیدی بازی" onChange={(value) => setArrayField("gameKeywords", value)} options={gameKeywordOptions} value={form.gameKeywords} />
       </QuickCreateField>
       <QuickCreateField label="پلتفرم" onCreate={() => onQuickCreate?.("platform", { field: "platforms" })}>
-        <MultiSelectDropdown controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="پلتفرم‌ها" onChange={(value) => setArrayField("platforms", value)} options={platformOptions} value={form.platforms} />
+        <MultiSelectDropdown searchable controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="پلتفرم‌ها" onChange={(value) => setArrayField("platforms", value)} options={platformOptions} value={form.platforms} />
       </QuickCreateField>
       <QuickCreateField label="سازنده‌ها" onCreate={() => onQuickCreate?.("company", { field: "developers" })}>
-        <MultiSelectDropdown controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="سازنده‌ها" onChange={(value) => setArrayField("developers", value)} options={companyOptions} value={form.developers} />
+        <MultiSelectDropdown searchable controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="سازنده‌ها" onChange={(value) => setArrayField("developers", value)} options={companyOptions} value={form.developers} />
       </QuickCreateField>
       <QuickCreateField label="ناشرها" onCreate={() => onQuickCreate?.("company", { field: "publishers" })}>
-        <MultiSelectDropdown controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="ناشرها" onChange={(value) => setArrayField("publishers", value)} options={companyOptions} value={form.publishers} />
+        <MultiSelectDropdown searchable controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="ناشرها" onChange={(value) => setArrayField("publishers", value)} options={companyOptions} value={form.publishers} />
       </QuickCreateField>
     </div>
   );
@@ -2687,7 +2357,7 @@ export function PlayersStep({ form, offlinePlayerOptions, onChange, setArrayFiel
 
   return (
     <div className="grid gap-4 md:grid-cols-3">
-      <SingleSelectDropdown
+      <SingleSelectDropdown searchable
         controlClassName={borderlessControlClass}
         iconClassName={borderlessIconClass}
         label="بازیکنان آفلاین"
@@ -2737,7 +2407,7 @@ export function PlayersStep({ form, offlinePlayerOptions, onChange, setArrayFiel
 export function RelatedGamesStep({ form, relatedGameOptions, setArrayField }) {
   return (
     <div className="grid gap-4">
-      <MultiSelectDropdown
+      <MultiSelectDropdown searchable
         label="بازی‌های مشابه"
         onChange={(value) => setArrayField("relatedGames", value)}
         options={relatedGameOptions}
@@ -2751,9 +2421,25 @@ export function ReleaseStep({ ageRatingOptions, form, onChange, scoreImportState
   return (
     <div className="grid gap-4">
       <div className="grid gap-4 md:grid-cols-3">
-        <SingleSelectDropdown controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="رده سنی" name="ageRating" onChange={onChange} options={ageRatingOptions} value={form.ageRating} />
+        <SingleSelectDropdown searchable controlClassName={borderlessControlClass} iconClassName={borderlessIconClass} label="رده سنی" name="ageRating" onChange={onChange} options={ageRatingOptions} value={form.ageRating} />
         <TextField className={borderlessControlClass} dir="ltr" iconClassName={borderlessIconClass} label="وب‌سایت رسمی" name="officialWebsite" onChange={onChange} value={form.officialWebsite} />
-        <TextField className={borderlessControlClass} iconClassName={borderlessIconClass} label="زمان تقریبی گیم‌پلی" name="gameplayTime" onChange={onChange} placeholder="مثلا 25 ساعت" value={form.gameplayTime} />
+        <TextField
+          className={borderlessControlClass}
+          iconClassName={borderlessIconClass}
+          label="زمان تقریبی گیم‌پلی"
+          name="gameplayTime"
+          dir="ltr"
+          onKeyDown={(event) => {
+            if (event.key !== " " || event.nativeEvent.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
+            event.preventDefault();
+            const input = event.currentTarget;
+            input.setRangeText("~", input.selectionStart, input.selectionEnd, "end");
+            onChange(event);
+          }}
+          onChange={onChange}
+          placeholder="مثلا 20~25"
+          value={form.gameplayTime}
+        />
       </div>
       <div className="grid gap-4 md:grid-cols-6">
         <StatusSwitch checked={form.isFeatured} className={borderlessSwitchClass} id="isFeatured" label="بازی پرطرفدار" name="isFeatured" onChange={onChange} />
@@ -2845,25 +2531,25 @@ export function DiscoveryStep({
 
   return (
     <div className="grid gap-4">
-      <MultiSelectDropdown
+      <MultiSelectDropdown searchable
         label="ژانرهای فیلتر"
         onChange={(value) => updateFilterValues({ genres: value })}
         options={genreOptions}
         value={filterValues.genres || []}
       />
-      <MultiSelectDropdown
+      <MultiSelectDropdown searchable
         label="رده سنی فیلتر"
         onChange={(value) => updateFilterValues({ ageRatings: value })}
         options={ageRatingOptions}
         value={filterValues.ageRatings || []}
       />
-      <MultiSelectDropdown
+      <MultiSelectDropdown searchable
         label="اسلاگ بازی"
         onChange={(value) => updateFilterValues({ gameModes: value })}
         options={gameModeOptions}
         value={filterValues.gameModes || []}
       />
-      <MultiSelectDropdown
+      <MultiSelectDropdown searchable
         label="بازیکنان آفلاین"
         onChange={(value) => updateFilterValues({ offlinePlayers: value })}
         options={offlinePlayerOptions}
@@ -2967,7 +2653,7 @@ export function SeoTagsStep({ form, isCreatingTag, onToggleSuggestedTag, onQuick
       <QuickCreateField label="تگ‌ها" onCreate={() => onQuickCreate?.("tag", { field: "tags" })}>
         <label className="mb-2 block text-xs text-zinc-500" htmlFor="seo-tag-search">جستجو در همه تگ‌های سئو</label>
         <input id="seo-tag-search" className="mb-3 w-full rounded-xl border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-black dark:text-white" onChange={(event) => setSearch(event.target.value)} placeholder="نام تگ..." value={search} />
-        <MultiSelectDropdown
+        <MultiSelectDropdown searchable
           label="تگ‌های سئو"
           onChange={(value) => setArrayField("tags", value)}
           options={filteredOptions}
@@ -3058,13 +2744,8 @@ export function MediaStep({
   imageUploadState = {},
   onDeleteUploadedImage,
   onImageUpload,
-  onRemoteImageUpload,
-  playstationTitleId,
-  setCoverPreview,
-  setDesktopCoverPreview,
   setForm,
   setGalleryPreview,
-  setMobileCoverPreview,
 }) {
   const [draggedId, setDraggedId] = React.useState(null);
   const [selectedGalleryImage, setSelectedGalleryImage] = React.useState(null);
@@ -3117,76 +2798,6 @@ export function MediaStep({
         )
       );
     });
-  };
-
-  const appendPlayStationImage = async (suggestion) => {
-    const sourceUrl = String(suggestion?.url || "").trim();
-    if (!sourceUrl) return;
-
-    const id = `gallery-playstation-${Date.now()}-${makeGameSlug(suggestion?.title || "image")}`;
-    syncGallery((prev) => {
-      if (prev.some((item) => String(item?.sourceUrl || item?.url || item?.media?.url || "") === sourceUrl)) return prev;
-
-      return [
-        ...prev,
-        {
-          id,
-          kind: "new",
-          platform: suggestion?.platform || "PlayStation",
-          source: "playstation-uploading",
-          sourceUrl,
-          title: suggestion?.title || "",
-          type: "image",
-          url: sourceUrl,
-        },
-      ];
-    });
-
-    const media = await onRemoteImageUpload?.(id, suggestion, {
-      allowEnlargement: true,
-      resizeFit: "cover",
-      resizeHeight: 1080,
-      resizeWidth: 1920,
-    });
-
-    if (!media) {
-      syncGallery((prev) => prev.map((item) => (item.id === id ? { ...item, kind: "error", source: "playstation-error" } : item)));
-      return;
-    }
-
-    syncGallery((prev) =>
-      prev.map((item) =>
-        item.id === id
-          ? {
-              ...item,
-              ...media,
-              kind: "uploaded",
-              media,
-              source: "playstation-uploaded",
-              url: media.url,
-            }
-          : item
-      )
-    );
-  };
-
-  const handleGalleryDrop = (event) => {
-    const suggestionPayload = event.dataTransfer.getData(playStationGalleryDragType);
-    if (!suggestionPayload) return;
-
-    event.preventDefault();
-    try {
-      appendPlayStationImage(JSON.parse(suggestionPayload));
-    } catch (_) {
-      // Ignore malformed drag payloads from outside the dashboard.
-    }
-  };
-
-  const handleGalleryDragOver = (event) => {
-    const dragTypes = Array.from(event.dataTransfer.types || []);
-    if (!dragTypes.includes(playStationGalleryDragType)) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "copy";
   };
 
   const replaceFile = (id, file) => {
@@ -3275,8 +2886,6 @@ export function MediaStep({
       <div className="grid gap-4">
         <div
           className="rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-black p-4"
-          onDragOver={handleGalleryDragOver}
-          onDrop={handleGalleryDrop}
         >
           <span className="mb-3 block text-sm text-zinc-700 dark:text-zinc-300">گالری</span>
           <p className="mb-3 text-xs text-zinc-500">اندازه پیشنهادی: 1920 × 1080</p>
