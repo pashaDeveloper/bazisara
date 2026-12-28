@@ -1951,7 +1951,6 @@ export function BasicStep({
       if (!translatedText) throw new Error("Empty translation");
       setForm((prev) => ({
         ...prev,
-        ...(source === "playstation" && response?.data?.score ? { sonyScore: response.data.score } : {}),
         ...(source === "playstation" && response?.data?.starRating ? { starRating: response.data.starRating } : {}),
         ...(target === "description"
           ? { description: translatedText.slice(0, 5000) }
@@ -2092,7 +2091,7 @@ export function BasicStep({
         <div className="grid gap-4 md:grid-cols-4">
           <ScoreInput label="امتیاز متاکریتیک" name="metacriticScore" onChange={onChange} value={form.metacriticScore} />
           <ScoreInput
-            actionButton={<ScoreFetchButton isLoading={isScoreLoading("playstation")} label="دریافت امتیاز سونی" onClick={() => onFetchScore?.("playstation")} />}
+            actionButton={<ScoreFetchButton isLoading={isScoreLoading("playstation")} label="دریافت امتیاز سونی از PSXHub" onClick={() => onFetchScore?.("playstation")} />}
             details={form.starRating}
             label="امتیاز سونی"
             max="5"
@@ -2646,7 +2645,7 @@ export function SeoTagsStep({ form, isCreatingTag, onToggleSuggestedTag, onQuick
   const [search, setSearch] = React.useState("");
   const suggestions = buildSelectableSeoTags(form.title, platformNames);
   const filteredOptions = tagOptions.filter((option) =>
-    form.tags.includes(option.value) || option.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
+    option.label.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())
   );
   return (
     <div className="space-y-5">
@@ -2656,7 +2655,9 @@ export function SeoTagsStep({ form, isCreatingTag, onToggleSuggestedTag, onQuick
         <MultiSelectDropdown searchable
           label="تگ‌های سئو"
           onChange={(value) => setArrayField("tags", value)}
-          options={filteredOptions}
+          selectAll
+          options={tagOptions}
+          visibleChoices={filteredOptions}
           value={form.tags}
         />
       </QuickCreateField>

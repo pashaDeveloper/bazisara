@@ -585,7 +585,7 @@ function normalizePsxHubGroup(data, safeTitle, sourceUrl, index = 0) {
   };
 }
 
-async function fetchPsxHubDownloads(title) {
+async function fetchPsxHubData(title) {
   const safeTitle = String(title || "").trim();
   if (!safeTitle) throw makeServiceError("Game title is required", 400, "PSXHUB_TITLE_REQUIRED");
 
@@ -595,6 +595,11 @@ async function fetchPsxHubDownloads(title) {
     timeout: 20000,
   });
 
+  return { data, safeTitle, url };
+}
+
+async function fetchPsxHubDownloads(title) {
+  const { data, safeTitle, url } = await fetchPsxHubData(title);
   const matches = getPsxHubCandidateGroups(data)
     .map((item, index) => normalizePsxHubGroup(item, safeTitle, url, index))
     .filter((item) => item.title || item.fixedTitle || item.downloads.length || item.dlcs.length);
@@ -1762,13 +1767,18 @@ async function fetchXboxScores(title) {
 }
 
 async function fetchPlayStationScores(title) {
-  const data = await fetchPlayStationIntro(title);
-  return {
-    platformReleases: data.platformReleases || [],
-    sourceTitle: data.sourceTitle,
-    sonyScore: normalizeScore5(data.score),
-    starRating: data.starRating ?? null,
-  };
+  const { data, safeTitle } = await fetchPsxHubData(title);
+  const requested = normalizeStoreTitle(safeTitle);
+  for (const group of getPsxHubCandidateGroups(data)) {
+    const rows = getPsxHubGameList(group);
+    for (const row of rows.length ? rows : [group]) {
+      const sourceTitle = getPsxHubRowTitle(row, getPsxHubRowTitle(group));
+      if (!requested || normalizeStoreTitle(sourceTitle) !== requested) continue;
+      const sonyScore = Number(row?.playStationRate);
+      if (sonyScore > 0 && sonyScore <= 5) return { sourceTitle, sonyScore };
+    }
+  }
+  throw new Error("No matching PSXHub PlayStation score");
 }
 
 async function fetchAllStoreScores(title) {
@@ -2717,7 +2727,9 @@ exports.importScores = async (req, res) => {
           ? "دریافت امتیاز از Steam انجام نشد"
           : source === "xbox"
             ? "دریافت امتیاز از Xbox انجام نشد"
-            : "دریافت امتیاز انجام نشد",
+            : source === "playstation" || source === "sony"
+              ? "دریافت امتیاز سونی از PSXHub برای این عنوان انجام نشد"
+              : "دریافت امتیاز انجام نشد",
     });
   }
 };

@@ -883,7 +883,7 @@ function ArticleForm({ mode = "create" }) {
               </p>
             </QuickCreateField>
             <QuickCreateField label="تگ" onCreate={() => openQuickCreate("tag")}>
-              <MultiSelectDropdown label="تگ‌ها" onChange={(value) => setArrayField("tags", value)} options={tagOptions} value={form.tags} />
+              <MultiSelectDropdown selectAll label="تگ‌ها" onChange={(value) => setArrayField("tags", value)} options={tagOptions} value={form.tags} />
             </QuickCreateField>
             <MultiSelectDropdown label="پلتفرم‌ها (اختیاری)" onChange={(value) => setArrayField("platforms", value)} options={platformOptions} value={form.platforms} />
             <MultiSelectDropdown label="بازی‌های مرتبط" onChange={(value) => setArrayField("relatedGames", value)} options={gameOptions} value={form.relatedGames} />

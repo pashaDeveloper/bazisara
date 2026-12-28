@@ -979,27 +979,24 @@ function GameForm({ mode = "create" }) {
     try {
       const response = await importGameScores({ source: normalizedSource, title }).unwrap();
       const data = response?.data || {};
-      let imported = false;
+      const imported = [data.metacriticScore, data.steamScore, data.xboxScore, data.sonyScore]
+        .some((score) => score != null);
 
       setForm((prev) => {
         const next = { ...prev };
         if ((normalizedSource === "metacritic" || data.metacriticScore !== undefined) && data.metacriticScore !== null && data.metacriticScore !== undefined) {
           next.metacriticScore = data.metacriticScore;
-          imported = true;
         }
         if ((normalizedSource === "steam" || data.steamScore !== undefined) && data.steamScore !== null && data.steamScore !== undefined) {
           next.steamScore = data.steamScore;
-          imported = true;
         }
         if (data.steamRating) next.steamRating = data.steamRating;
         if ((normalizedSource === "xbox" || data.xboxScore !== undefined) && data.xboxScore !== null && data.xboxScore !== undefined) {
           next.xboxScore = data.xboxScore;
-          imported = true;
         }
         if (data.xboxRating) next.xboxRating = data.xboxRating;
         if ((normalizedSource === "playstation" || normalizedSource === "sony" || data.sonyScore !== undefined) && data.sonyScore !== null && data.sonyScore !== undefined) {
           next.sonyScore = data.sonyScore;
-          imported = true;
         }
         if (data.starRating) next.starRating = data.starRating;
         return next;

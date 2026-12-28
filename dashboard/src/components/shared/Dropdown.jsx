@@ -176,6 +176,7 @@ export function SingleSelectDropdown({
 }
 
 export function MultiSelectDropdown({
+  selectAll = false,
   emptyText = "موردی یافت نشد",
   controlClassName,
   disabled,
@@ -183,6 +184,7 @@ export function MultiSelectDropdown({
   label,
   onChange,
   options = [],
+  visibleChoices = options,
   searchable = false,
   placeholder = "انتخاب کنید",
   value = [],
@@ -199,9 +201,29 @@ export function MultiSelectDropdown({
     onChange?.(nextValue);
   };
 
+  const renderSelectAll = (visibleOptions) => {
+    const choices = new Set(visibleOptions.map(optionValue));
+    const allSelected = visibleOptions.every((option) => value.includes(optionValue(option)));
+    const toggleAll = () => onChange?.(
+      allSelected
+        ? value.filter((item) => !choices.has(item))
+        : [...new Set([...value, ...choices])]
+    );
+
+    return (
+      <button
+        type="button"
+        className="w-full rounded-lg px-3 py-2 text-right text-sm font-bold text-white hover:bg-zinc-900"
+        onClick={toggleAll}
+      >
+        {allSelected ? "لغو انتخاب همه" : "انتخاب همه"}
+      </button>
+    );
+  };
+
   return (
     <DropdownShell
-      options={options}
+      options={visibleChoices}
       searchable={searchable}
       disabled={disabled}
       controlClassName={controlClassName}
@@ -219,7 +241,9 @@ export function MultiSelectDropdown({
     >
       {({ visibleOptions }) =>
         visibleOptions.length ? (
-          visibleOptions.map((option) => {
+          <>
+          {selectAll && renderSelectAll(visibleOptions)}
+          {visibleOptions.map((option) => {
             const currentValue = optionValue(option);
             const isSelected = value.includes(currentValue);
 
@@ -240,7 +264,8 @@ export function MultiSelectDropdown({
                 <span className="min-w-0 flex-1 truncate">{optionLabel(option)}</span>
               </button>
             );
-          })
+          })}
+          </>
         ) : (
           <div className="px-3 py-4 text-center text-sm text-zinc-500">{emptyText}</div>
         )
