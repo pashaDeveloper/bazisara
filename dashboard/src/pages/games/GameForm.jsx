@@ -958,6 +958,40 @@ function GameForm({ mode = "create" }) {
     return { mediaRole: uploadKey };
   };
 
+  const [selectedPsxTitle, setSelectedPsxTitle] = useState("");
+  const autoSonyScore = useRef(null);
+  const sonyTitle = selectedPsxTitle || form.title.trim();
+
+  useEffect(() => {
+    const previous = autoSonyScore.current;
+    if (previous && previous.title !== sonyTitle) {
+      autoSonyScore.current = null;
+      setForm((prev) => prev.sonyScore === previous.score ? { ...prev, sonyScore: "" } : prev);
+    }
+    if (sonyTitle.length < 3 || form.sonyScore !== "") return;
+
+    let active = true;
+    let request;
+    const timer = setTimeout(async () => {
+      request = importGameScores({ source: "playstation", title: sonyTitle });
+      try {
+        const response = await request.unwrap();
+        const score = response?.data?.sonyScore;
+        if (!active || !(score > 0 && score <= 5)) return;
+        autoSonyScore.current = { title: sonyTitle, score };
+        setForm((prev) => prev.sonyScore === "" && prev.title === form.title
+          ? { ...prev, sonyScore: score } : prev);
+      } catch {
+        // A partial title may have no exact PSXHub match.
+      }
+    }, 750);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      request?.abort();
+    };
+  }, [sonyTitle, form.title, form.sonyScore, importGameScores]);
+
   const loadGameScore = async (source) => {
     const title = String(form.title || "").trim();
     if (title.length < 3) {
@@ -1023,6 +1057,7 @@ function GameForm({ mode = "create" }) {
     const dlcs = data?.dlcs || [];
     const platformSizes = data?.platformSizes?.length ? data.platformSizes : downloads;
     psxHubSelectedTitleRef.current = String(data?.fixedTitle || data?.title || form.psxHubApiTitle || "").trim();
+    setSelectedPsxTitle(psxHubSelectedTitleRef.current);
     setForm((prev) => ({
       ...prev,
       dlcs: mergeImportedDlcs(prev.dlcs, dlcs),
@@ -1331,6 +1366,8 @@ function GameForm({ mode = "create" }) {
 
     const releases = toPlatformReleaseArray(game.platformReleases, game.platforms, game.releaseDate);
     const gamePlatforms = toIdArray(game.platforms);
+    autoSonyScore.current = null;
+    setSelectedPsxTitle("");
     setForm({
       ...initialForm,
       title: game.title || "",
@@ -1419,6 +1456,8 @@ function GameForm({ mode = "create" }) {
 
   const handleChange = (event) => {
     const { checked, name, type, value } = event.target;
+    if (name === "title") setSelectedPsxTitle("");
+    if (name === "sonyScore") autoSonyScore.current = null;
     if (name === "slug") {
       setIsSlugTouched(true);
       setForm((prev) => ({ ...prev, slug: makeGameSlug(value) }));

@@ -2091,7 +2091,6 @@ export function BasicStep({
         <div className="grid gap-4 md:grid-cols-4">
           <ScoreInput label="امتیاز متاکریتیک" name="metacriticScore" onChange={onChange} value={form.metacriticScore} />
           <ScoreInput
-            actionButton={<ScoreFetchButton isLoading={isScoreLoading("playstation")} label="دریافت امتیاز سونی از PSXHub" onClick={() => onFetchScore?.("playstation")} />}
             details={form.starRating}
             label="امتیاز سونی"
             max="5"
